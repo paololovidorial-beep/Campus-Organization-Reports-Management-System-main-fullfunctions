@@ -1,0 +1,857 @@
+@import "tailwindcss";
+@config "../../tailwind.config.js";
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+}
+
+.theme-header {
+    background: linear-gradient(135deg, var(--theme-light) 0%, var(--theme-color) 100%);
+}
+
+#sidebar nav a.sidebar-link-active {
+    color: #FFFFFF !important;
+    background: linear-gradient(90deg, rgba(255, 183, 77, 0.40), rgba(255, 183, 77, 0.12)) !important;
+    box-shadow: inset 3px 0 var(--sidebar-accent, #FFB74D);
+}
+
+#sidebar nav a.sidebar-link-active svg {
+    color: #FFFFFF;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+@media (max-width: 767px) {
+    [data-actions-cell] a,
+    [data-actions-cell] button {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes orgtrack-fade-up {
+        from { opacity: 0; translate: 0 8px; }
+        to   { opacity: 1; translate: 0 0; }
+    }
+    .animate-fade-up { animation: orgtrack-fade-up 220ms ease-out both; }
+}
+
+:root {
+    --orgtrack-orange: #c6531b;
+    --orgtrack-orange-deep: #9f3d13;
+    --orgtrack-focus: #c6531b;
+    --orgtrack-ink: #202b36;
+    --orgtrack-muted: #64717d;
+    --orgtrack-line: #dfe5e9;
+    --orgtrack-canvas: #f3f5f6;
+}
+
+body[data-interface] {
+    min-width: 320px;
+    background: var(--orgtrack-canvas);
+    color: var(--orgtrack-ink);
+    --orgtrack-surface: #ffffff;
+    --orgtrack-surface-muted: #f8fafc;
+    --orgtrack-surface-raised: #eef2f6;
+    --orgtrack-text-secondary: #475569;
+    --orgtrack-text-muted: var(--orgtrack-muted);
+    --orgtrack-border: var(--orgtrack-line);
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    text-rendering: optimizeLegibility;
+}
+
+body[data-interface] #sidebar {
+    background: radial-gradient(circle at 100% 0%, #e65100 0%, rgb(230 81 0 / 0%) 60%), linear-gradient(180deg, #3a1a06 0%, #2a1204 100%) !important;
+    border-right: 1px solid rgb(255 255 255 / 8%);
+    box-shadow: 8px 0 24px rgb(23 30 36 / 8%);
+}
+
+#overlay {
+    background-color: rgba(15, 23, 42, 0.38) !important;
+}
+
+body[data-interface] #sidebar > div:first-child {
+    min-height: 76px;
+    padding: 1rem 1rem;
+    border-color: rgb(255 255 255 / 10%) !important;
+}
+
+body[data-interface] #sidebar > div:first-child img {
+    background: #fff;
+    padding: 4px;
+}
+
+body[data-interface] #sidebar nav {
+    padding: 1rem 0.75rem;
+}
+
+body[data-interface] #sidebar nav ul {
+    display: grid;
+    gap: 0.25rem;
+}
+
+body[data-interface] #sidebar nav li > div:first-child {
+    padding-top: 1rem;
+}
+
+body[data-interface] #sidebar nav li > div:first-child p {
+    color: #c8bdb6 !important;
+    font-size: 0.625rem;
+    letter-spacing: 0.13em;
+}
+
+body[data-interface] #sidebar nav a,
+body[data-interface] #sidebar nav button {
+    min-height: 40px;
+    border-radius: 6px;
+    color: #f8f4f1 !important;
+    font-weight: 500;
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+body[data-interface] #sidebar nav a:hover,
+body[data-interface] #sidebar nav button:hover,
+body[data-interface] #sidebar nav button[aria-expanded="true"] {
+    background: rgb(255 255 255 / 8%) !important;
+}
+
+body[data-interface] #sidebar nav a.sidebar-link-active {
+    background: rgb(198 83 27 / 26%) !important;
+    box-shadow: inset 3px 0 #f18a4d;
+    color: #fff !important;
+}
+
+body[data-interface] #sidebar nav a.sidebar-link-active svg {
+    color: #ffb078 !important;
+}
+
+body[data-interface] #sidebar > div:last-child {
+    padding: 1rem 0.75rem;
+    border-color: rgb(255 255 255 / 10%) !important;
+}
+
+body[data-interface] #sidebar > div:last-child > div {
+    border: 1px solid rgb(255 255 255 / 8%);
+    border-radius: 8px;
+    background: rgb(255 255 255 / 5%) !important;
+}
+
+body[data-interface] #sidebar [class*="border-"] {
+    border-color: rgb(255 255 255 / 12%) !important;
+}
+
+body[data-interface] #sidebar nav {
+    scrollbar-color: rgb(255 255 255 / 28%) transparent;
+}
+
+body[data-interface] #sidebar nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+body[data-interface] #sidebar nav::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 28%);
+}
+
+body[data-interface] #sidebar nav button[aria-expanded="true"] svg:last-child {
+    color: #ffb74d;
+}
+
+body[data-interface] #sidebar > div:last-child :is(button, a):hover {
+    background-color: rgb(255 255 255 / 8%) !important;
+    color: #ffb74d !important;
+}
+
+body[data-interface] main {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
+
+body[data-interface] main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+    min-height: 2.5rem;
+    border-color: #cbd4da;
+    border-radius: 8px;
+    background-color: #fff;
+    color: var(--orgtrack-ink);
+    box-shadow: 0 1px 2px rgb(23 30 36 / 4%);
+}
+
+body[data-interface] main textarea {
+    min-height: 6rem;
+}
+
+body[data-interface] main :is(input, select, textarea):focus {
+    border-color: var(--orgtrack-focus) !important;
+    outline: 2px solid color-mix(in srgb, var(--orgtrack-focus) 22%, transparent);
+    outline-offset: 1px;
+    --tw-ring-color: var(--orgtrack-focus);
+}
+
+body[data-interface] main table {
+    border-color: var(--orgtrack-line);
+}
+
+body[data-interface] main table thead {
+    background-color: #f5f7f8;
+}
+
+body[data-interface] main table thead th {
+    color: #586571;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+body[data-interface] main table tbody tr:hover {
+    background-color: #fafbfb;
+}
+
+body[data-interface] main :is(.overflow-x-auto, [class*="overflow-x-auto"]) {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+}
+
+body[data-interface] [role="dialog"] > div:last-child {
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+    border: 1px solid rgb(255 255 255 / 65%);
+    border-radius: 12px;
+    background: rgb(255 255 255 / 92%);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 24px 70px rgb(18 27 35 / 22%);
+}
+
+body[data-interface] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--orgtrack-focus) 62%, transparent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+    body[data-interface] main {
+        padding: 1rem 0.875rem 1.5rem;
+    }
+
+    body[data-interface] main table {
+        font-size: 0.8125rem;
+    }
+
+    body[data-interface] [role="dialog"] {
+        padding: 0.75rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body[data-interface] *,
+    body[data-interface] *::before,
+    body[data-interface] *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard > header h1 {
+    color: #202b36;
+    font-size: 1.65rem;
+    font-weight: 700;
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard > header p {
+    color: #687581;
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard > header a,
+body[data-interface="admin"] .admin-monitoring-dashboard > div a.inline-flex.rounded-lg {
+    background-color: var(--orgtrack-orange);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Activity monitoring totals"] > a {
+    min-height: 108px;
+    border-color: #e0e5e8;
+    border-top: 3px solid var(--orgtrack-orange);
+    border-radius: 7px;
+    padding: 1rem;
+    box-shadow: 0 2px 6px rgb(23 30 36 / 4%);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card {
+    min-height: 124px;
+    border-top: 3px solid var(--orgtrack-orange);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card-gold { border-top-color: #e7a51a; }
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card-navy { border-top-color: #334e68; }
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card-green { border-top-color: #16834a; }
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card-blue { border-top-color: #2876a8; }
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card-red { border-top-color: #c43d43; }
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel {
+    border-color: #dfe5e9;
+    border-radius: 7px;
+    box-shadow: 0 2px 8px rgb(23 30 36 / 4%);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel h2 {
+    color: #26333e;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel thead {
+    background: #f5f7f8;
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel thead th {
+    color: #586571;
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-alert-tile {
+    border-left: 3px solid var(--orgtrack-orange);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-alert-amber { border-left-color: #d99a12; }
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-alert-rose { border-left-color: #c43d43; }
+body[data-interface="admin"] .admin-monitoring-dashboard .admin-alert-blue { border-left-color: #2876a8; }
+
+body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Activity monitoring totals"] > a:hover {
+    border-color: #d3dade;
+    border-top-color: var(--orgtrack-orange);
+    box-shadow: 0 8px 18px rgb(23 30 36 / 8%);
+    transform: translateY(-1px);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Monitoring alerts"] > a,
+body[data-interface="admin"] .admin-monitoring-dashboard article,
+body[data-interface="admin"] .admin-monitoring-dashboard > details,
+body[data-interface="admin"] .admin-monitoring-dashboard > section.overflow-hidden {
+    border-color: #e0e5e8;
+    border-radius: 7px;
+    box-shadow: 0 2px 8px rgb(23 30 36 / 4%);
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard article h2,
+body[data-interface="admin"] .admin-monitoring-dashboard > details summary h2,
+body[data-interface="admin"] .admin-monitoring-dashboard > section.overflow-hidden h2 {
+    color: #26333e;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+body[data-interface="admin"] .admin-monitoring-dashboard canvas {
+    max-width: 100%;
+}
+
+body[data-interface="organization"] .orgtrack-welcome {
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgb(73 47 25 / 12%);
+}
+
+body[data-interface="organization"] .orgtrack-statistics > div:first-child > :is(a, article) {
+    min-height: 112px;
+    border-radius: 7px;
+    box-shadow: 0 2px 7px rgb(23 30 36 / 5%);
+}
+
+body[data-interface="organization"] .orgtrack-progress,
+body[data-interface="organization"] .orgtrack-gpoa-summary,
+body[data-interface="organization"] .orgtrack-activity-list,
+body[data-interface="organization"] .orgtrack-attention {
+    border-color: #e0e5e8;
+    border-radius: 7px;
+    box-shadow: 0 2px 8px rgb(23 30 36 / 4%);
+}
+
+body[data-interface="organization"] .orgtrack-progress h2,
+body[data-interface="organization"] .orgtrack-activity-list h3 {
+    color: #26333e;
+}
+
+@media (max-width: 639px) {
+    body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Activity monitoring totals"] {
+        gap: 0.625rem;
+    }
+
+    body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Monitoring charts"] {
+        gap: 0.75rem;
+    }
+
+    body[data-interface="organization"] .orgtrack-welcome {
+        padding: 1rem;
+    }
+
+    body[data-interface="organization"] .orgtrack-activity-list {
+        padding: 0.875rem;
+    }
+}
+
+body[data-interface="admin"] {
+    --orgtrack-orange: #1e3a8a;
+    --orgtrack-orange-deep: #1d4ed8;
+    --orgtrack-ink: #1e293b;
+    --orgtrack-muted: #64748b;
+    --orgtrack-line: #dbe3ec;
+    --orgtrack-canvas: #f1f5f9;
+}
+
+body[data-interface="admin"] main h1 {
+    color: #172554;
+}
+
+body[data-interface="admin"] #sidebar {
+    --sidebar-accent: #ffb74d !important;
+    background: radial-gradient(circle at 100% 0%, #e65100 0%, rgb(230 81 0 / 0%) 60%), linear-gradient(180deg, #3a1a06 0%, #2a1204 100%) !important;
+}
+
+body[data-interface="admin"] {
+    --orgtrack-focus: #2563eb;
+}
+
+.guest-shell {
+    min-width: 320px;
+    background: var(--orgtrack-canvas);
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+.guest-shell__frame {
+    background:
+        radial-gradient(ellipse at 12% 8%, rgb(181 138 69 / 10%), transparent 32rem),
+        linear-gradient(145deg, #f8f9fa, #eef2f5);
+}
+
+.guest-shell__card {
+    border: 1px solid rgb(255 255 255 / 82%);
+    border-radius: 12px;
+    box-shadow: 0 18px 48px rgb(23 45 77 / 10%);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    body[data-interface] [role="dialog"] > div:last-child {
+        background: #fff;
+    }
+}
+
+@supports not (color: color-mix(in srgb, black 50%, transparent)) {
+    body[data-interface] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+        outline-color: var(--orgtrack-focus);
+    }
+}
+
+body[data-interface="admin"] #sidebar nav a.sidebar-link-active {
+    background: linear-gradient(90deg, rgb(255 183 77 / 40%), rgb(255 183 77 / 12%)) !important;
+    box-shadow: inset 3px 0 #ffb74d !important;
+}
+
+body[data-interface="admin"] #sidebar nav a.sidebar-link-active svg {
+    color: #fff !important;
+}
+
+body[data-interface="admin"] main :is(input, select, textarea):focus {
+    border-color: #2563eb !important;
+    outline-color: rgb(37 99 235 / 14%);
+    --tw-ring-color: rgb(37 99 235 / 24%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes orgtrack-page-enter {
+        from { opacity: 0; translate: 0 6px; }
+        to { opacity: 1; translate: 0 0; }
+    }
+
+    @keyframes orgtrack-toast-enter {
+        from { opacity: 0; translate: 0 -8px; }
+        to { opacity: 1; translate: 0 0; }
+    }
+
+    body[data-interface] .orgtrack-main-content {
+        animation: orgtrack-page-enter 220ms ease-out both;
+    }
+
+    body[data-interface] #sidebar {
+        transition-duration: 200ms;
+    }
+
+    body[data-interface] #overlay {
+        transition: opacity 200ms ease;
+    }
+
+    body[data-interface] :is(button, a) {
+        transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+        transition-duration: 160ms;
+        transition-timing-function: ease;
+    }
+
+    body[data-interface] button:not(:disabled):active {
+        transform: scale(0.985);
+    }
+
+    body[data-interface] main table tbody tr {
+        transition: background-color 140ms ease;
+    }
+
+    body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Activity monitoring totals"] > a,
+    body[data-interface="admin"] .admin-monitoring-dashboard .admin-stat-card {
+        animation: orgtrack-fade-up 220ms ease-out both;
+    }
+
+    body[data-interface="organization"] .orgtrack-statistics .orgtrack-stat-card {
+        animation: orgtrack-fade-up 220ms ease-out both;
+    }
+
+    body[data-interface] .orgtrack-motion-dialog {
+        opacity: 0;
+        transition: opacity 200ms ease, display 200ms allow-discrete;
+        transition-behavior: allow-discrete;
+    }
+
+    body[data-interface] .orgtrack-motion-dialog:not(.hidden) {
+        opacity: 1;
+    }
+
+    body[data-interface] .orgtrack-motion-dialog-panel {
+        opacity: 0;
+        scale: 0.98;
+        transition: opacity 200ms ease, scale 200ms ease;
+        transform-origin: center;
+    }
+
+    body[data-interface] .orgtrack-motion-dialog:not(.hidden) .orgtrack-motion-dialog-panel {
+        opacity: 1;
+        scale: 1;
+    }
+
+    body[data-interface] .orgtrack-toast {
+        animation: orgtrack-toast-enter 220ms ease-out both;
+    }
+
+    @starting-style {
+        body[data-interface] .orgtrack-motion-dialog:not(.hidden) {
+            opacity: 0;
+        }
+
+        body[data-interface] .orgtrack-motion-dialog:not(.hidden) .orgtrack-motion-dialog-panel {
+            opacity: 0;
+            scale: 0.98;
+        }
+    }
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] body[data-interface] {
+        --orgtrack-canvas: #0b1220;
+        --orgtrack-surface: #141e2b;
+        --orgtrack-surface-muted: #1b2938;
+        --orgtrack-surface-raised: #263648;
+        --orgtrack-ink: #edf2f7;
+        --orgtrack-text-secondary: #c5d0dc;
+        --orgtrack-muted: #a4b1bf;
+        --orgtrack-text-muted: #a4b1bf;
+        --orgtrack-line: #394a5c;
+        --orgtrack-border: #394a5c;
+        background-color: var(--orgtrack-canvas);
+        color: var(--orgtrack-ink);
+    }
+
+    html[data-theme="dark"] body[data-interface] header.bg-white,
+    html[data-theme="dark"] body[data-interface] main [class~="bg-white"],
+    html[data-theme="dark"] body[data-interface] [role="dialog"] [class~="bg-white"] {
+        background-color: var(--orgtrack-surface) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-slate-50"], [class~="bg-slate-100"]),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-slate-50"], [class~="bg-slate-100"]) {
+        background-color: var(--orgtrack-surface-muted) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="bg-gray-200"], [class~="bg-slate-200"]),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="bg-gray-200"], [class~="bg-slate-200"]) {
+        background-color: var(--orgtrack-surface-raised) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="bg-gray-300"], [class~="bg-slate-300"]),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="bg-gray-300"], [class~="bg-slate-300"]) {
+        background-color: var(--orgtrack-surface-raised) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-gray-50"], [class~="hover:bg-slate-50"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-gray-50"], [class~="hover:bg-slate-50"]):hover {
+        background-color: var(--orgtrack-surface-raised) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-gray-300"], [class~="hover:bg-slate-300"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-gray-300"], [class~="hover:bg-slate-300"]):hover {
+        background-color: var(--orgtrack-surface-muted) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-gray-100"], [class~="hover:bg-gray-200"], [class~="hover:bg-gray-400"], [class~="hover:bg-slate-100"], [class~="hover:bg-slate-200"], [class~="hover:bg-slate-400"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-gray-100"], [class~="hover:bg-gray-200"], [class~="hover:bg-gray-400"], [class~="hover:bg-slate-100"], [class~="hover:bg-slate-200"], [class~="hover:bg-slate-400"]):hover {
+        background-color: var(--orgtrack-surface-raised) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-amber-50"], [class~="hover:bg-amber-100"], [class~="hover:bg-yellow-100"], [class~="hover:bg-orange-50"], [class~="hover:bg-orange-100"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-amber-50"], [class~="hover:bg-amber-100"], [class~="hover:bg-yellow-100"], [class~="hover:bg-orange-50"], [class~="hover:bg-orange-100"]):hover {
+        background-color: color-mix(in srgb, #f59e0b 24%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-blue-50"], [class~="hover:bg-sky-50"], [class~="hover:bg-sky-100"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-blue-50"], [class~="hover:bg-sky-50"], [class~="hover:bg-sky-100"]):hover {
+        background-color: color-mix(in srgb, #0284c7 24%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-green-100"], [class~="hover:bg-emerald-50"], [class~="hover:bg-emerald-200"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-green-100"], [class~="hover:bg-emerald-50"], [class~="hover:bg-emerald-200"]):hover {
+        background-color: color-mix(in srgb, #16a34a 24%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="hover:bg-red-50"], [class~="hover:bg-red-100"], [class~="hover:bg-rose-50"], [class~="hover:bg-rose-100"], [class~="hover:bg-rose-200"]):hover,
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is([class~="hover:bg-red-50"], [class~="hover:bg-red-100"], [class~="hover:bg-rose-50"], [class~="hover:bg-rose-100"], [class~="hover:bg-rose-200"]):hover {
+        background-color: color-mix(in srgb, #dc2626 24%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, header.bg-white, [role="dialog"]) :is(
+        [class~="text-black"],
+        [class~="text-gray-900"], [class~="text-gray-800"], [class~="text-gray-700"],
+        [class~="text-slate-900"], [class~="text-slate-800"], [class~="text-slate-700"]
+    ) {
+        color: var(--orgtrack-ink) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, header.bg-white, [role="dialog"]) :is(
+        [class~="text-gray-600"], [class~="text-gray-500"],
+        [class~="text-slate-600"], [class~="text-slate-500"]
+    ) {
+        color: var(--orgtrack-text-secondary) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, header.bg-white, [role="dialog"]) :is(
+        [class~="text-gray-400"], [class~="text-slate-400"]
+    ) {
+        color: var(--orgtrack-text-muted) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, [role="dialog"]) :is(
+        [class*="text-amber-"], [class*="text-yellow-"], [class*="text-orange-"]
+    ) {
+        color: #fcd34d !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, [role="dialog"]) :is(
+        [class*="text-blue-"], [class*="text-sky-"], [class*="text-indigo-"], [class*="text-violet-"]
+    ) {
+        color: #93c5fd !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, [role="dialog"]) :is(
+        [class*="text-green-"], [class*="text-emerald-"], [class*="text-teal-"]
+    ) {
+        color: #86efac !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] :is(main, [role="dialog"]) :is(
+        [class*="text-red-"], [class*="text-rose-"]
+    ) {
+        color: #fda4af !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(
+        [class~="bg-amber-50"], [class~="bg-amber-100"], [class~="bg-yellow-50"], [class~="bg-yellow-100"], [class~="bg-orange-50"], [class~="bg-orange-100"]
+    ),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is(
+        [class~="bg-amber-50"], [class~="bg-amber-100"], [class~="bg-yellow-50"], [class~="bg-yellow-100"], [class~="bg-orange-50"], [class~="bg-orange-100"]
+    ) {
+        background-color: color-mix(in srgb, #f59e0b 18%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(
+        [class~="bg-blue-50"], [class~="bg-blue-100"], [class~="bg-sky-50"], [class~="bg-sky-100"], [class~="bg-indigo-50"], [class~="bg-indigo-100"]
+    ),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is(
+        [class~="bg-blue-50"], [class~="bg-blue-100"], [class~="bg-sky-50"], [class~="bg-sky-100"], [class~="bg-indigo-50"], [class~="bg-indigo-100"]
+    ) {
+        background-color: color-mix(in srgb, #0284c7 18%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(
+        [class~="bg-green-50"], [class~="bg-green-100"], [class~="bg-emerald-50"], [class~="bg-emerald-100"], [class~="bg-emerald-200"]
+    ),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is(
+        [class~="bg-green-50"], [class~="bg-green-100"], [class~="bg-emerald-50"], [class~="bg-emerald-100"]
+    ) {
+        background-color: color-mix(in srgb, #16a34a 18%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(
+        [class~="bg-red-50"], [class~="bg-red-100"], [class~="bg-rose-50"], [class~="bg-rose-100"], [class~="bg-rose-200"]
+    ),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is(
+        [class~="bg-red-50"], [class~="bg-red-100"], [class~="bg-rose-50"], [class~="bg-rose-100"]
+    ) {
+        background-color: color-mix(in srgb, #dc2626 18%, var(--orgtrack-surface)) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(
+        [class~="border-gray-100"], [class~="border-gray-200"], [class~="border-gray-300"],
+        [class~="border-slate-100"], [class~="border-slate-200"], [class~="border-slate-300"]
+    ),
+    html[data-theme="dark"] body[data-interface] [role="dialog"] :is(
+        [class~="border-gray-100"], [class~="border-gray-200"], [class~="border-gray-300"],
+        [class~="border-slate-100"], [class~="border-slate-200"], [class~="border-slate-300"]
+    ) {
+        border-color: var(--orgtrack-border) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is([class~="divide-gray-100"], [class~="divide-gray-200"], [class~="divide-slate-100"], [class~="divide-slate-200"]) > :not(:last-child) {
+        border-color: var(--orgtrack-border) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(input, select, textarea)::placeholder {
+        color: var(--orgtrack-text-muted);
+    }
+
+    html[data-theme="dark"] body[data-interface] main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+        border-color: var(--orgtrack-border) !important;
+        background-color: var(--orgtrack-surface) !important;
+        color: var(--orgtrack-ink) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface] main table thead {
+        background-color: var(--orgtrack-surface-muted);
+    }
+
+    html[data-theme="dark"] body[data-interface] main table thead th {
+        color: var(--orgtrack-text-secondary);
+    }
+
+    html[data-theme="dark"] body[data-interface] main table tbody tr:hover {
+        background-color: var(--orgtrack-surface-raised);
+    }
+
+    html[data-theme="dark"] body[data-interface] [role="dialog"] > .fixed.inset-0 {
+        background-color: rgb(2 6 23 / 76%);
+        backdrop-filter: blur(2px);
+    }
+
+    html[data-theme="dark"] body[data-interface="admin"] main h1,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > header h1,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel h2,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard article h2,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > details summary h2,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > section.overflow-hidden h2 {
+        color: var(--orgtrack-ink);
+    }
+
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > header p,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel thead th {
+        color: var(--orgtrack-text-secondary);
+    }
+
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard .admin-panel,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Activity monitoring totals"] > a,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Monitoring alerts"] > a,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard article,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > details,
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > section.overflow-hidden {
+        border-color: var(--orgtrack-border);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+    }
+
+    html[data-theme="dark"] body[data-interface="admin"] .admin-monitoring-dashboard > section[aria-label="Activity monitoring totals"] > a:hover {
+        border-color: #52657a;
+        border-top-color: var(--orgtrack-orange);
+        box-shadow: 0 12px 24px rgb(0 0 0 / 24%);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-dashboard :is(.orgtrack-panel, .orgtrack-gpoa-summary, .orgtrack-activity-list, .orgtrack-progress) {
+        background: var(--orgtrack-surface) !important;
+        border-color: var(--orgtrack-border);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-dashboard .orgtrack-stat-card {
+        background: var(--orgtrack-surface) !important;
+        border-left-color: var(--orgtrack-border);
+        border-right-color: var(--orgtrack-border);
+        border-bottom-color: var(--orgtrack-border);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-activity-list thead,
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-activity-list .search-shell {
+        background: var(--orgtrack-surface-muted);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-activity-list tbody tr:hover {
+        background: var(--orgtrack-surface-raised);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-attention {
+        border-color: rgb(245 158 11 / 35%);
+        background: color-mix(in srgb, #f59e0b 14%, var(--orgtrack-surface));
+        box-shadow: 0 8px 20px rgb(0 0 0 / 18%);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-progress h2,
+    html[data-theme="dark"] body[data-interface="organization"] .orgtrack-activity-list h3 {
+        color: var(--orgtrack-ink);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] :is(.page-wrapper, .gpoa-card, .form-section, .limit-item, .sdg-checkbox-list, .sdg-picker-menu, .sdg-picker-toggle, .sdg-summary-badges) {
+        background-color: var(--orgtrack-surface) !important;
+        border-color: var(--orgtrack-border) !important;
+        color: var(--orgtrack-ink);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] :is(.activity-card, .activity-limits.card, .stepper, .detected-value) {
+        background-color: var(--orgtrack-surface-muted) !important;
+        border-color: var(--orgtrack-border) !important;
+        color: var(--orgtrack-ink);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] :is(.card-header h1, .page-header h1, .activity-card-header h3, .limit-item strong, .form-group label, .sdg-checkbox-item label) {
+        color: var(--orgtrack-ink) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] :is(.page-description, .section-description, .section-label, .limit-header p, .limit-item span, .help-text, .sdg-helper-text, .sdg-checkbox-item) {
+        color: var(--orgtrack-text-secondary) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] :is(.activity-card input, .activity-card select, .activity-card textarea, .form-group input, .form-group select, .form-group textarea, .sdg-picker-toggle) {
+        background-color: var(--orgtrack-surface) !important;
+        border-color: var(--orgtrack-border) !important;
+        color: var(--orgtrack-ink) !important;
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .btn-secondary,
+    html[data-theme="dark"] body[data-interface="organization"] .btn-close {
+        background-color: var(--orgtrack-surface-raised);
+        border-color: var(--orgtrack-border);
+        color: var(--orgtrack-ink);
+    }
+
+    html[data-theme="dark"] body[data-interface="organization"] .form-errors {
+        border-color: rgb(248 113 113 / 35%);
+        background-color: color-mix(in srgb, #dc2626 18%, var(--orgtrack-surface));
+        color: #fda4af;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        html[data-theme] body[data-interface] header.bg-white {
+            transition: background-color 180ms ease, color 180ms ease;
+        }
+    }
