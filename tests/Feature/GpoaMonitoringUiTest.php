@@ -78,7 +78,6 @@ class GpoaMonitoringUiTest extends TestCase
         $detailsResponse = $this->get(route('gpoa.show', $gpoa));
         $detailsResponse->assertOk();
         $detailsResponse->assertSee('Approved');
-        $detailsResponse->assertSee('Locked after submission');
         $detailsResponse->assertDontSee(route('gpoa.edit', $gpoa), false);
         $detailsResponse->assertSee('Pending');
         $detailsResponse->assertDontSee('Awaiting Approval');
@@ -162,12 +161,10 @@ class GpoaMonitoringUiTest extends TestCase
         $this->actingAs($user)
             ->get(route('gpoa.index'))
             ->assertOk()
-            ->assertSee('Locked after submission')
             ->assertDontSee(route('gpoa.edit', $gpoa), false);
 
         $this->get(route('gpoa.show', $gpoa))
             ->assertOk()
-            ->assertSee('Locked after submission')
             ->assertDontSee(route('gpoa.edit', $gpoa), false);
 
         $this->assertSame('Community Outreach', $activity->fresh()->title);

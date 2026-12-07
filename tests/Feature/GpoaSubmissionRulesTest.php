@@ -14,11 +14,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesGpoaReviewAssignments;
 use Tests\TestCase;
 
 class GpoaSubmissionRulesTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesGpoaReviewAssignments;
 
     public function test_new_gpoa_is_blocked_when_prior_plan_has_pending_or_ongoing_activities(): void
     {
@@ -93,7 +95,7 @@ class GpoaSubmissionRulesTest extends TestCase
         $index = $this->actingAs($user)->get(route('gpoa.index'));
         $index->assertOk()
             ->assertSee('Finish all activities in 1st Term SY 2026-2027 first. 1 remaining.')
-            ->assertSee('Locked after submission')
+            ->assertSee('Approved')
             ->assertDontSee(route('gpoa.create'), false);
 
         $dashboard = $this->get(route('dashboard'));
@@ -125,8 +127,9 @@ class GpoaSubmissionRulesTest extends TestCase
         $this->assertDatabaseMissing('gpoas', ['user_id' => $user->id, 'term' => '1st Term', 'school_year' => '2030-2031']);
 
         $otherUser = User::factory()->create(['role' => 'user', 'org_name' => 'Campus Organization', 'term' => '1st Term', 'school_year' => '2027-2028']);
+        $this->assignGpoaReviewers($otherUser);
         $this->actingAs($otherUser)->post(route('gpoa.store'), $this->payload('2nd Term', '2035-2036'))
-            ->assertRedirect(route('dashboard', absolute: false));
+            ->assertRedirect(route('gpoa.show', $otherUser->gpoas()->first()));
         $this->assertDatabaseHas('gpoas', ['user_id' => $otherUser->id, 'term' => '1st Term', 'school_year' => '2027-2028']);
     }
 
@@ -134,10 +137,11 @@ class GpoaSubmissionRulesTest extends TestCase
     {
         Storage::fake('private');
         $user = User::factory()->create(['role' => 'user', 'org_name' => 'Campus Organization', 'term' => '1st Term', 'school_year' => '2032-2033']);
+        $this->assignGpoaReviewers($user);
         $payload = $this->payload('1st Term', '2032-2033');
 
         $this->actingAs($user)->post(route('gpoa.store'), $payload)
-            ->assertRedirect(route('dashboard', absolute: false));
+            ->assertRedirect(route('gpoa.show', $user->gpoas()->first()));
 
         $user->gpoas()->first()->activities()->update(['archived_at' => now()]);
 

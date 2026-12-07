@@ -28,7 +28,7 @@ class OutstandingActivityReportService
                 }
 
                 $report = $activityRequest->report;
-                if ($report?->status !== 'needs_revision'
+                if (! in_array($report?->status, ['needs_revision', 'rejected'], true)
                     && (filled($report?->narrative_report) || filled($report?->narrative_content))) {
                     return false;
                 }
@@ -123,7 +123,7 @@ class OutstandingActivityReportService
 
     private function reportStatus(?\App\Models\ActivityReport $report, ?Carbon $dueDate, Carbon $today): string
     {
-        if ($report?->status === 'needs_revision') {
+        if (in_array($report?->status, ['needs_revision', 'rejected'], true)) {
             return 'Needs revision';
         }
 

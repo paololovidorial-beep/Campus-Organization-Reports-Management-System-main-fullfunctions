@@ -32,6 +32,8 @@ class ActivityRequest extends Model
     ];
 
     public const STATUS_PENDING = 'pending';
+    public const STATUS_UNDER_REVIEW = 'under_review';
+    public const STATUS_RETURNED = 'returned';
     public const STATUS_APPROVED = 'approved';
     public const STATUS_REJECTED = 'rejected';
     public const STATUS_CANCELLED = 'cancelled';
@@ -87,6 +89,20 @@ class ActivityRequest extends Model
     public function monitoringResult(): HasOne
     {
         return $this->hasOne(MonitoringResult::class);
+    }
+
+    public function workflowSubmissions(): HasMany
+    {
+        return $this->hasMany(WorkflowSubmission::class)
+            ->where('document_type', OrganizationWorkflow::DOC_ACTIVITY_REQUEST)
+            ->orderBy('version');
+    }
+
+    public function currentWorkflowSubmission(): HasOne
+    {
+        return $this->hasOne(WorkflowSubmission::class)
+            ->where('document_type', OrganizationWorkflow::DOC_ACTIVITY_REQUEST)
+            ->where('is_current', true);
     }
 
     public function getGpoaAttribute(): ?Gpoa

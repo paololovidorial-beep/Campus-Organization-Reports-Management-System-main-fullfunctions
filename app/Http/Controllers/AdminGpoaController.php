@@ -9,7 +9,7 @@ class AdminGpoaController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Gpoa::with(['user', 'activities'])
+        $query = Gpoa::with(['user', 'activities', 'currentWorkflowSubmission'])
             ->withCount('activities')
             ->excludeAdmins()
             ->when($request->term, fn ($query) => $query->where('term', $request->term))
@@ -44,7 +44,7 @@ class AdminGpoaController extends Controller
 
     public function show(Gpoa $gpoa)
     {
-        $gpoa->load(['user', 'activities.activityRequest.report']);
+        $gpoa->load(['user.organization', 'activities.activityRequest.report', 'currentWorkflowSubmission']);
         $gpoa->loadCount('activityRequests');
 
         return view('admin.gpoa.show', compact('gpoa'));

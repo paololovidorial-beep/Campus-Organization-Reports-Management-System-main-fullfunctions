@@ -3,7 +3,10 @@
 namespace App\Policies;
 
 use App\Models\ActivityReport;
+use App\Models\WorkflowSubmission;
 use App\Models\User;
+use App\Services\ActivityReportWorkflowService;
+use App\Services\OrganizationAccessService;
 
 class ActivityReportPolicy
 {
@@ -14,30 +17,32 @@ class ActivityReportPolicy
 
     public function view(User $user, ActivityReport $activityReport): bool
     {
-        return $this->allowsOrganizationAccess($user, $activityReport->activityRequest?->user?->organization_id);
+        return $user->isAdmin()
+            || ($user->isSecretary() && $activityReport->activityRequest?->user_id === $user->id)
+            || app(OrganizationAccessService::class)->canAccess($user, $activityReport->activityRequest?->user?->organization_id);
     }
 
     public function update(User $user, ActivityReport $activityReport): bool
     {
-        return $this->allowsOrganizationAccess($user, $activityReport->activityRequest?->user?->organization_id);
+        return $user->isAdmin()
+            || ($user->isSecretary()
+                && ($activityReport->activityRequest?->user_id === $user->id
+                    || app(OrganizationAccessService::class)->canAccess($user, $activityReport->activityRequest?->user?->organization_id)));
     }
 
     public function review(User $user, ActivityReport $activityReport): bool
     {
-        return $user->isAdmin();
+        $submission = $activityReport->currentWorkflowSubmission;
+
+        if ($submission === null) {
+            return $user->isAdmin();
+        }
+
+        return app(ActivityReportWorkflowService::class)->canReview($user, $activityReport);
     }
 
     public function delete(User $user, ActivityReport $activityReport): bool
     {
-        return $this->allowsOrganizationAccess($user, $activityReport->activityRequest?->user?->organization_id);
-    }
-
-    protected function allowsOrganizationAccess(User $user, ?int $organizationId): bool
-    {
-        if ($user->isAdmin()) {
-            return true;
-        }
-
-        return $organizationId !== null && $organizationId !== 0 && (int) $user->organization_id === (int) $organizationId;
+        return $user->isAdmin();
     }
 }

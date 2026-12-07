@@ -40,7 +40,12 @@ class VenueAvailabilityService
                     });
                 }
             })
-            ->whereNotIn('status', ['cancelled', 'deleted'])
+            ->whereNotIn('status', [
+                ActivityRequest::STATUS_REJECTED,
+                ActivityRequest::STATUS_CANCELLED,
+                'archived',
+                'deleted',
+            ])
             ->whereDate('date', '<=', $endDate)
             ->whereRaw('DATE(COALESCE(end_date, date)) >= ?', [$startDate]);
 

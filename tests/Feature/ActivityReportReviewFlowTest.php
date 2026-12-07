@@ -13,11 +13,13 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesGpoaReviewAssignments;
 use Tests\TestCase;
 
 class ActivityReportReviewFlowTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesGpoaReviewAssignments;
 
     public function test_report_can_be_created_and_submitted_for_a_future_activity(): void
     {
@@ -33,7 +35,8 @@ class ActivityReportReviewFlowTest extends TestCase
             ->assertSee('Organization Head')
             ->assertSee('Adviser')
             ->assertSee('Dean')
-            ->assertDontSee('name="photos[]"', false)
+            ->assertSee('name="photos[]"', false)
+            ->assertSee('Activity photos (optional)')
             ->assertSee('Attendance sheet (optional)');
 
         $this->actingAs($user)
@@ -252,6 +255,7 @@ class ActivityReportReviewFlowTest extends TestCase
 
     private function activityFixture(User $user, string $date, ?string $endDate = null): array
     {
+        $this->assignGpoaReviewers($user);
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
             'term' => '1st Term',

@@ -13,6 +13,12 @@
     @endphp
 
     <main class="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
+        @if(session('success'))
+            <div role="status" class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div role="alert" class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ session('error') }}</div>
+        @endif
         @if($errors->any())
             <div role="alert" class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
@@ -24,6 +30,7 @@
                 <p class="text-xs text-slate-500">Activity Request #{{ $activityRequest->id }}</p>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
                     <h1 class="break-words text-xl font-bold text-slate-900">{{ $activityRequest->title }}</h1>
+                    <x-status-pill :status="ucfirst(str_replace('_', ' ', $activityRequest->status ?? 'unknown'))" />
                     <x-status-pill :status="$plannedActivity?->monitoringStatus()['status'] ?? 'Pending'" />
                 </div>
                 <p class="mt-1 text-sm text-slate-600">{{ $activityRequest->user?->org_name ?? $activityRequest->user?->name ?? 'Organization' }} · {{ $activityRequest->gpoa?->college ?? '—' }}</p>
@@ -38,6 +45,11 @@
                 <a href="{{ $backUrl }}" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to Activity Monitoring</a>
             </div>
         </header>
+
+        @include('users.partials.activity-request-workflow', compact('activityRequest', 'canReview', 'canEdit', 'canCancel'))
+        @if($activityRequest->report)
+            @include('users.partials.activity-report-workflow', ['activityReport' => $activityRequest->report, 'canReviewReport' => $canReviewReport])
+        @endif
 
         <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <h2 class="text-sm font-bold uppercase tracking-[0.12em] text-slate-900">Activity details</h2>
@@ -209,7 +221,7 @@
                     @endif
                 </div>
 
-                @if(in_array($report->status, ['pending', 'needs_revision'], true))
+                @if(!$report->currentWorkflowSubmission && in_array($report->status, ['pending', 'needs_revision'], true))
                     <div class="mt-4 border-t border-slate-200 pt-4">
                         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                             <form method="POST" action="{{ route('admin.reports.approve', $report) }}" data-confirm data-confirm-title="Approve narrative report?" data-confirm-message="The activity will be marked Completed." data-confirm-label="Approve" data-confirm-variant="primary">@csrf<button type="submit" class="min-h-10 w-full rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 sm:w-auto">Approve</button></form>
@@ -236,7 +248,7 @@
                             </form>
                         </div>
                     </div>
-                @elseif($report->status === 'approved')
+                @elseif(!$report->currentWorkflowSubmission && $report->status === 'approved')
                     <details class="mt-4 border-t border-slate-200 pt-4" @if($errors->has('feedback')) open @endif>
                         <summary class="cursor-pointer text-sm font-semibold text-amber-800">Reopen for revision</summary>
                         <form method="POST" action="{{ route('admin.reports.request-revision', $report) }}" class="mt-3 space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4" data-confirm data-confirm-title="Request Report Revision?" data-confirm-message="Send this feedback to the organization and return the narrative report for correction?" data-confirm-label="Yes, Request Revision" data-confirm-cancel-label="Keep Editing" data-confirm-variant="warning" @submit="const button = $el.querySelector('[data-revision-submit]'); button.disabled = true; button.textContent = 'Sending…'">@csrf

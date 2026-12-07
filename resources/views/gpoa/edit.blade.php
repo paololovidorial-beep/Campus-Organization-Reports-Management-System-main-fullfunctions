@@ -257,12 +257,21 @@
                 </div>
 
                 <div class="form-group checkbox mt-6">
-                    <input type="checkbox" id="verify" name="verify">
+                    <label class="flex items-start gap-2 text-xs text-slate-600">
+                        <input type="checkbox" id="approved_confirmation" name="approved_confirmation" value="1" required class="mt-0.5 rounded border-slate-300">
+                        <span>I confirm this GPOA has been fully signed and approved (Prepared, Attested, Noted and Approved by).</span>
+                    </label>
+                    @error('approved_confirmation')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="form-group checkbox mt-3">
+                    <input type="checkbox" id="verify" name="verify" required>
                     <label for="verify">I verify that the GPOA information provided is accurate and complete.</label>
                 </div>
 
                 <div class="form-actions mt-8">
-                    <button type="submit" class="btn-primary">Update GPOA</button>
+                    <button type="submit" class="btn-secondary" data-intent="save_draft">Save Draft</button>
+                    <button type="submit" class="btn-primary" data-intent="submit">Submit for Review</button>
                 </div>
             </section>
         </form>
@@ -273,6 +282,7 @@
         window.gpoaFormConfig = JSON.parse(document.getElementById('gpoa-form-config').textContent);
         window.plannedActivities = () => ({
             maxActivities: window.gpoaFormConfig.maxActivities,
+            submitting: false,
             validationErrors: window.gpoaFormConfig.validationErrors,
             schoolYear: window.gpoaFormConfig.schoolYear,
             draftUserId: window.gpoaFormConfig.draftUserId,

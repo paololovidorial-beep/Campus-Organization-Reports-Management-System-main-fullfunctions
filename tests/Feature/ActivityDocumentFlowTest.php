@@ -15,11 +15,13 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesGpoaReviewAssignments;
 use Tests\TestCase;
 
 class ActivityDocumentFlowTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesGpoaReviewAssignments;
 
     public function test_communication_letter_requires_signed_confirmation_and_is_stored_privately(): void
     {
@@ -247,6 +249,7 @@ class ActivityDocumentFlowTest extends TestCase
     private function createActivityRequest(?string $communicationLetter = null): array
     {
         $user = User::factory()->create(['org_name' => 'Campus Organization']);
+        $this->assignGpoaReviewers($user);
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
             'term' => '1st Term',

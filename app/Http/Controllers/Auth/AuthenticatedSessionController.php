@@ -117,15 +117,17 @@ class AuthenticatedSessionController extends Controller
                 : route('admin.dashboard', absolute: false));
         }
 
-        if ($user->role === 'user') {
+        if (in_array($user->role, [\App\Models\User::ROLE_SECRETARY, \App\Models\User::ROLE_ADVISER, \App\Models\User::ROLE_DEAN], true)) {
             if ($user->organization_id && ! $user->organization()->exists()) {
-                Auth::guard('web')->logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+                if ($user->isSecretary()) {
+                    Auth::guard('web')->logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
 
-                return redirect()->route('login')->withErrors([
-                    'email' => 'This organization account has been deleted and can no longer log in.',
-                ]);
+                    return redirect()->route('login')->withErrors([
+                        'email' => 'This organization account has been deleted and can no longer log in.',
+                    ]);
+                }
             }
 
             return redirect()->to($intendedUrl && ! $intendedIsAdmin
@@ -137,7 +139,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return back()->withErrors(['role' => 'Please sign in with a student organization account.']);
+        return back()->withErrors(['role' => 'This account does not have a supported system role.']);
     }
 
     /**

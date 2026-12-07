@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Rules\PasswordRules;
+use App\Services\OrganizationAssignmentService;
 use App\Services\OrganizationClassifierService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +15,8 @@ class AdminUserController extends Controller
 {
     public function index()
     {
-        $users = User::where('role', '!=', 'admin')
-            ->withCount('activities')
+        $users = User::query()
+            ->withCount(['activityRequests as activities_count'])
             ->with('organization')
             ->paginate(15);
 
@@ -24,7 +25,7 @@ class AdminUserController extends Controller
 
     public function create()
     {
-        return view('admin.users.create');
+        return view('admin.users.create', ['roleOptions' => User::ROLE_LABELS]);
     }
 
     public function store(Request $request)
@@ -39,12 +40,12 @@ class AdminUserController extends Controller
             'college'         => 'nullable|string|max:100',
             'term'            => 'nullable|string|max:50',
             'school_year'     => 'nullable|string|max:20',
+            'role'            => ['required', \Illuminate\Validation\Rule::in(User::ROLES)],
         ]);
 
         $validated = $this->applyOrganizationClassification($validated, app(OrganizationClassifierService::class));
 
         $validated['password'] = Hash::make($validated['password']);
-        $validated['role'] = 'user';
 
         $user = User::create($validated);
 
@@ -60,15 +61,18 @@ class AdminUserController extends Controller
 
     public function edit(User $user)
     {
-        return view('admin.users.edit', compact('user'));
+        return view('admin.users.edit', [
+            'user' => $user,
+            'roleOptions' => User::ROLE_LABELS,
+        ]);
     }
 
-    public function update(Request $request, User $user)
+    public function update(Request $request, User $user, OrganizationAssignmentService $assignmentService)
     {
         $validated = $request->validate([
             'name'            => 'required|string|max:255',
             'email'           => 'required|email|max:255|unique:users,email,' . $user->id,
-            'role'            => 'required|in:user,admin',
+            'role'            => ['required', \Illuminate\Validation\Rule::in(User::ROLES)],
             'password'        => ['nullable', 'string', PasswordRules::strong(), 'confirmed'],
             'position'        => 'nullable|string|max:100',
             'org_name'        => 'nullable|string|max:255',
@@ -81,18 +85,37 @@ class AdminUserController extends Controller
 
         $validated = $this->applyOrganizationClassification($validated, app(OrganizationClassifierService::class));
 
+        if ($user->isAdmin() && $validated['role'] !== User::ROLE_ADMIN) {
+            if ($user->id === auth()->id() || User::query()->where('role', User::ROLE_ADMIN)->count() <= 1) {
+                return back()->withInput()->withErrors([
+                    'role' => 'The active OSDW Head account cannot be demoted. Assign another OSDW Head first.',
+                ]);
+            }
+        }
+
         if (! empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
         }
 
-        $user->update($validated);
+        $previousRole = $user->role;
+        DB::transaction(function () use ($user, $validated, $assignmentService, $previousRole): void {
+            if ($previousRole !== $validated['role']) {
+                $assignmentService->closeAssignmentsForRoleChange($user, $validated['role'], auth()->user());
+            }
+
+            $user->update($validated);
+        });
 
         activity('admin_users')
             ->performedOn($user)
             ->causedBy(auth()->user())
-            ->withProperties(['user_id' => $user->id, 'role' => $user->role])
+            ->withProperties([
+                'user_id' => $user->id,
+                'previous_role' => $previousRole,
+                'new_role' => $user->role,
+            ])
             ->log('admin_user.updated');
 
         return redirect()->route('admin.users.index')
@@ -107,6 +130,11 @@ class AdminUserController extends Controller
 
         if ($user->id === auth()->id()) {
             return back()->with('error', 'You cannot delete your own account.');
+        }
+
+        if ($user->organizationAssignments()->whereNull('ended_at')->exists()
+            || $user->collegeDeanAssignments()->whereNull('ended_at')->exists()) {
+            return back()->with('error', 'This account has active organization or college assignments. Reassign them before deleting the account.');
         }
 
         foreach ([

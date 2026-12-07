@@ -100,51 +100,64 @@ window.gpoaImportReview = () => ({
     },
     handleSubmit(event) {
         const form = event.target;
+        const submitter = event.submitter || document.activeElement;
+        const intent = submitter?.dataset?.intent === 'save_draft' ? 'save_draft' : 'submit';
         if (form.dataset.preventDoubleSubmit === 'true' && this.submitting) return;
         this.clientValidationErrors = {};
-        const nonActivityInvalidField = Array.from(form.querySelectorAll('[required]'))
-            .find(field => !field.name.startsWith('planned_activities[') && !field.checkValidity());
-        if (nonActivityInvalidField) {
-            nonActivityInvalidField.reportValidity();
-            return;
+        if (intent === 'submit') {
+            const nonActivityInvalidField = Array.from(form.querySelectorAll('[required]'))
+                .find(field => !field.name.startsWith('planned_activities[') && !field.checkValidity());
+            if (nonActivityInvalidField) {
+                nonActivityInvalidField.reportValidity();
+                return;
+            }
+            const requiredFields = [
+                ['title', 'Title'], ['venue', 'Venue'], ['objectives', 'Objectives'],
+                ['expected_outcome', 'Expected Outcome'], ['plan_key_strategy', 'Delivery Strategy'],
+                ['target_participants', 'Target Participants'], ['person_in_charge', 'Person in Charge'],
+            ];
+            this.activities.forEach((activity, index) => {
+                if (!this.activityHasData(activity)) return;
+                const addError = (field, label) => {
+                    const key = `planned_activities.${index}.${field}`;
+                    (this.clientValidationErrors[key] ||= []).push(`Activity ${index + 1}: ${label} is required.`);
+                };
+                for (const [field, label] of requiredFields) if (!String(activity[field] ?? '').trim()) addError(field, label);
+                if (!activity.time_frame) addError('time_frame', 'Date or time frame');
+                if (activity.time_frame === 'exact_date' && !activity.date) addError('date', 'Date');
+                if (activity.time_frame === 'date_range' && !activity.date) addError('date', 'Start date');
+                if (activity.time_frame === 'date_range' && !activity.end_date) addError('end_date', 'End date');
+                if (activity.time_frame === 'month_only' && !activity.date) addError('date', 'Month');
+                if (!(activity.sdgs || []).length) addError('sdgs', 'Select at least one SDG');
+                if (activity.estimated_budget === '' || activity.estimated_budget === null || !Number.isFinite(Number(activity.estimated_budget))) addError('estimated_budget', 'Estimated Budget is required and must be numeric');
+            });
+            this.errorSummaryOpen = this.activityErrorItems.length > 0;
+            if (this.errorSummaryOpen) {
+                this.focusActivityError(this.activityErrorItems[0]);
+                return;
+            }
+        } else {
+            this.errorSummaryOpen = false;
         }
-        const requiredFields = [
-            ['title', 'Title'], ['venue', 'Venue'], ['objectives', 'Objectives'],
-            ['expected_outcome', 'Expected Outcome'], ['plan_key_strategy', 'Delivery Strategy'],
-            ['target_participants', 'Target Participants'], ['person_in_charge', 'Person in Charge'],
-        ];
-        this.activities.forEach((activity, index) => {
-            if (!this.activityHasData(activity)) return;
-            const addError = (field, label) => {
-                const key = `planned_activities.${index}.${field}`;
-                (this.clientValidationErrors[key] ||= []).push(`Activity ${index + 1}: ${label} is required.`);
-            };
-            for (const [field, label] of requiredFields) if (!String(activity[field] ?? '').trim()) addError(field, label);
-            if (!activity.time_frame) addError('time_frame', 'Date or time frame');
-            if (activity.time_frame === 'exact_date' && !activity.date) addError('date', 'Date');
-            if (activity.time_frame === 'date_range' && !activity.date) addError('date', 'Start date');
-            if (activity.time_frame === 'date_range' && !activity.end_date) addError('end_date', 'End date');
-            if (activity.time_frame === 'month_only' && !activity.date) addError('date', 'Month');
-            if (!(activity.sdgs || []).length) addError('sdgs', 'Select at least one SDG');
-            if (activity.estimated_budget === '' || activity.estimated_budget === null || !Number.isFinite(Number(activity.estimated_budget))) addError('estimated_budget', 'Estimated Budget is required and must be numeric');
-        });
-        this.errorSummaryOpen = this.activityErrorItems.length > 0;
-        if (this.errorSummaryOpen) {
-            this.focusActivityError(this.activityErrorItems[0]);
-            return;
+        let intentField = form.querySelector('input[name="intent"]');
+        if (!intentField) {
+            intentField = document.createElement('input');
+            intentField.type = 'hidden';
+            intentField.name = 'intent';
+            form.appendChild(intentField);
         }
+        intentField.value = intent;
         if (form.dataset.preventDoubleSubmit === 'true') {
             this.submitting = true;
-            const submitButton = form.querySelector('button[type="submit"]');
-            if (submitButton) {
-                submitButton.disabled = true;
-                submitButton.textContent = 'Submitting...';
+            if (submitter instanceof HTMLButtonElement) {
+                submitter.disabled = true;
+                submitter.textContent = intent === 'save_draft' ? 'Saving Draft...' : 'Submitting...';
             }
         }
         delete form.dataset.orgtrackDirty;
         window.OrgTrackAlerts?.showLoading(
-            this.editingGpoaId ? 'Updating GPOA' : 'Submitting GPOA',
-            'Your GPOA and planned activities are being saved.'
+            intent === 'save_draft' ? 'Saving GPOA Draft' : (this.editingGpoaId ? 'Submitting GPOA' : 'Submitting GPOA'),
+            intent === 'save_draft' ? 'Your GPOA draft is being saved.' : 'Your GPOA and planned activities are being submitted for review.'
         );
         form.submit();
     },

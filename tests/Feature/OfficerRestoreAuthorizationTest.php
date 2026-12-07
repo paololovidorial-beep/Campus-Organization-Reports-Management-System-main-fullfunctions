@@ -62,6 +62,30 @@ class OfficerRestoreAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_organization_user_cannot_archive_an_officer_from_another_organization(): void
+    {
+        $actorOrganization = $this->createOrganization('Organization One');
+        $targetOrganization = $this->createOrganization('Organization Two');
+        $actor = User::factory()->create([
+            'role' => 'user',
+            'organization_id' => $actorOrganization->id,
+        ]);
+        $officer = User::factory()->create([
+            'role' => 'user',
+            'organization_id' => $targetOrganization->id,
+        ]);
+
+        $this->actingAs($actor)
+            ->post(route('organization.officers.archive', $officer))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $officer->id,
+            'officer_status' => 'active',
+            'archived_at' => null,
+        ]);
+    }
+
     public function test_admin_can_restore_an_officer_from_another_organization(): void
     {
         $organization = $this->createOrganization('Organization One');

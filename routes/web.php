@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\ActivityCalendarController;
 use App\Http\Controllers\ActivityReportController;
+use App\Http\Controllers\ActivityReportWorkflowController;
 use App\Http\Controllers\ActivityRequestController;
+use App\Http\Controllers\ActivityRequestWorkflowController;
+use App\Http\Controllers\AccreditationController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminDocumentDeadlineController;
 use App\Http\Controllers\AdminGpoaController;
@@ -10,6 +13,7 @@ use App\Http\Controllers\AdminSummaryReportController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GpoaController;
+use App\Http\Controllers\GpoaWorkflowController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PublicOrgChartController;
 use App\Http\Controllers\WorkflowDocumentController;
@@ -62,6 +66,8 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
     Route::middleware(['terms.accepted'])->group(function () {
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/reports/college-summary', [\App\Http\Controllers\CollegeSummaryReportController::class, 'index'])->name('reports.college-summary');
+        Route::get('/reports/college-summary/download', [\App\Http\Controllers\CollegeSummaryReportController::class, 'download'])->name('reports.college-summary.download');
         Route::get('/activities/calendar', [ActivityCalendarController::class, 'index'])->name('activities.calendar');
         Route::get('/faq', function (\Illuminate\Http\Request $request) {
             return view('faq.index', [
@@ -77,10 +83,23 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
         Route::get('/gpoa/create', [GpoaController::class, 'create'])->name('gpoa.create');
         Route::post('/gpoa/import-preview', [GpoaController::class, 'importPreview'])->middleware('throttle:10,1')->name('gpoa.import-preview');
         Route::post('/gpoa/store', [GpoaController::class, 'store'])->name('gpoa.store');
+        Route::get('/gpoa/review', [GpoaWorkflowController::class, 'index'])->name('gpoa.review.index');
+        Route::post('/gpoa/{gpoa}/review', [GpoaWorkflowController::class, 'review'])->name('gpoa.review');
+        Route::get('/gpoa/{gpoa}/versions/{submission}/document', [GpoaWorkflowController::class, 'historyDocument'])->name('gpoa.versions.document');
         Route::get('/gpoa/{gpoa}/document', [GpoaController::class, 'document'])->name('gpoa.document');
         Route::get('/gpoa/{gpoa}', [GpoaController::class, 'show'])->name('gpoa.show');
         Route::get('/gpoa/{gpoa}/edit', [GpoaController::class, 'edit'])->name('gpoa.edit');
         Route::put('/gpoa/{gpoa}', [GpoaController::class, 'update'])->name('gpoa.update');
+        Route::get('/accreditation', [AccreditationController::class, 'index'])->name('accreditation.index');
+        Route::get('/accreditation/review', [AccreditationController::class, 'reviewQueue'])->name('accreditation.review.index');
+        Route::get('/accreditation/reports', [AccreditationController::class, 'reports'])->name('accreditation.reports');
+        Route::get('/accreditation/cycles/{cycle}/prepare', [AccreditationController::class, 'prepare'])->name('accreditation.prepare');
+        Route::post('/accreditation/cycles/{cycle}/draft', [AccreditationController::class, 'saveDraft'])->name('accreditation.drafts.store');
+        Route::post('/accreditation/submissions/{submission}/submit', [AccreditationController::class, 'submit'])->name('accreditation.submit');
+        Route::get('/accreditation/submissions/{submission}/edit', [AccreditationController::class, 'edit'])->name('accreditation.edit');
+        Route::post('/accreditation/submissions/{submission}/review', [AccreditationController::class, 'review'])->name('accreditation.review');
+        Route::get('/accreditation/submissions/{submission}/evidence/{item}', [AccreditationController::class, 'evidence'])->name('accreditation.evidence');
+        Route::get('/accreditation/submissions/{submission}', [AccreditationController::class, 'show'])->name('accreditation.show');
         // Notifications remain available; organization-level workflow documents/history are retired.
         Route::get('/notifications', [WorkflowDocumentController::class, 'notifications'])->name('notifications.index');
         Route::get('/notifications/unread-count', [WorkflowDocumentController::class, 'unreadNotificationCount'])->name('notifications.unread-count');
@@ -89,6 +108,10 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
 
         // Activity Requests
         Route::get('/activity-requests', [ActivityRequestController::class, 'index'])->name('activity-requests.index');
+        Route::get('/activity-requests/review', [ActivityRequestWorkflowController::class, 'index'])->name('activity-requests.review.index');
+        Route::post('/activity-requests/{activityRequest}/review', [ActivityRequestWorkflowController::class, 'review'])->name('activity-requests.review');
+        Route::get('/activity-reports/review', [ActivityReportWorkflowController::class, 'index'])->name('activity-reports.review.index');
+        Route::post('/activity-reports/{activityReport}/review', [ActivityReportWorkflowController::class, 'review'])->name('activity-reports.review');
         Route::get('/activity-monitor', [ActivityRequestController::class, 'monitor'])->name('activity-monitor.index');
         Route::post('/activities/{gpoaActivity}/archive', [AdminController::class, 'archiveActivity'])->name('activities.archive');
         Route::post('/activities/{gpoaActivity}/restore', [AdminController::class, 'restoreActivity'])->name('activities.restore');
@@ -96,6 +119,8 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
         Route::get('/activity-requests/create/from-activity/{gpoaActivity}', [ActivityRequestController::class, 'createFromActivity'])->name('activity-requests.create-from-activity');
         Route::get('/activity-requests/create', [ActivityRequestController::class, 'create'])->name('activity-requests.create');
         Route::post('/activity-requests', [ActivityRequestController::class, 'store'])->name('activity-requests.store');
+        Route::get('/activity-requests/{activityRequest}/edit', [ActivityRequestController::class, 'edit'])->name('activity-requests.edit');
+        Route::put('/activity-requests/{activityRequest}', [ActivityRequestController::class, 'update'])->name('activity-requests.update');
         Route::post('/activity-requests/{activityRequest}/cancel', [ActivityRequestController::class, 'cancel'])->name('activity-requests.cancel');
         Route::get('/activity-requests/{activityRequest}', [ActivityRequestController::class, 'show'])->name('activity-requests.show');
         Route::get('/activity-requests/{activityRequest}/pdf', [ActivityRequestController::class, 'downloadPdf'])->name('activity-requests.pdf');
@@ -173,6 +198,19 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
             'update'  => 'organizations.update',
             'destroy' => 'organizations.destroy',
         ]);
+
+        Route::get('/colleges', [\App\Http\Controllers\AdminCollegeController::class, 'index'])->name('colleges.index');
+        Route::get('/colleges/create', [\App\Http\Controllers\AdminCollegeController::class, 'create'])->name('colleges.create');
+        Route::post('/colleges', [\App\Http\Controllers\AdminCollegeController::class, 'store'])->name('colleges.store');
+        Route::get('/colleges/{college}/edit', [\App\Http\Controllers\AdminCollegeController::class, 'edit'])->name('colleges.edit');
+        Route::patch('/colleges/{college}', [\App\Http\Controllers\AdminCollegeController::class, 'update'])->name('colleges.update');
+
+        Route::get('/accreditation', [AccreditationController::class, 'adminIndex'])->name('accreditation.index');
+        Route::post('/accreditation/cycles', [AccreditationController::class, 'storeCycle'])->name('accreditation.cycles.store');
+        Route::patch('/accreditation/cycles/{cycle}', [AccreditationController::class, 'updateCycle'])->name('accreditation.cycles.update');
+        Route::post('/accreditation/cycles/{cycle}/criteria', [AccreditationController::class, 'storeCriterion'])->name('accreditation.criteria.store');
+        Route::patch('/accreditation/criteria/{criterion}', [AccreditationController::class, 'updateCriterion'])->name('accreditation.criteria.update');
+        Route::get('/accreditation/reports', [AccreditationController::class, 'reports'])->name('accreditation.reports');
 
         Route::get('/organization-classifications', [\App\Http\Controllers\AdminOrganizationClassificationController::class, 'index'])->name('organization-classifications.index');
         Route::get('/organization-classifications/create', [\App\Http\Controllers\AdminOrganizationClassificationController::class, 'create'])->name('organization-classifications.create');

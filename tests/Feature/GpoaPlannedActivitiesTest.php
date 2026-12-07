@@ -10,11 +10,13 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesGpoaReviewAssignments;
 use Tests\TestCase;
 
 class GpoaPlannedActivitiesTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesGpoaReviewAssignments;
 
     public function test_store_creates_planned_activities_from_confirmed_rows(): void
     {
@@ -25,6 +27,7 @@ class GpoaPlannedActivitiesTest extends TestCase
             'school_year' => '2026-2027',
             'org_name' => 'Sample Org',
         ]);
+        $this->assignGpoaReviewers($user);
 
         $response = $this->actingAs($user)->post(route('gpoa.store'), [
             'colleges' => 'CICS',
@@ -75,7 +78,7 @@ class GpoaPlannedActivitiesTest extends TestCase
             ],
         ]);
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('gpoa.show', Gpoa::query()->first()));
 
         $gpoa = Gpoa::first();
 
@@ -95,10 +98,9 @@ class GpoaPlannedActivitiesTest extends TestCase
         $this->assertSame('11:00', $activity->end_time);
     }
 
-    public function test_editing_gpoa_does_not_delete_a_planned_activity_with_a_submitted_request(): void
+    public function test_saving_a_draft_does_not_delete_a_planned_activity_with_a_submitted_request(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $owner = User::factory()->create(['term' => '1st Term', 'school_year' => '2026-2027']);
+        $owner = User::factory()->create(['role' => User::ROLE_SECRETARY, 'term' => '1st Term', 'school_year' => '2026-2027']);
         $gpoa = Gpoa::create([
             'user_id' => $owner->id,
             'term' => '1st Term',
@@ -106,7 +108,7 @@ class GpoaPlannedActivitiesTest extends TestCase
             'college' => 'CICS',
             'document_path' => 'uploads/gpoa/existing.pdf',
             'prepared_by' => 'Jane Doe',
-            'status' => 'approved',
+            'status' => 'draft',
         ]);
         $submittedActivity = GpoaActivity::create([
             'gpoa_id' => $gpoa->id,
@@ -127,13 +129,14 @@ class GpoaPlannedActivitiesTest extends TestCase
         $replacementRow = $this->completeActivityPayload();
         $replacementRow['title'] = 'Replacement Plan Row';
 
-        $this->actingAs($admin)
+        $this->actingAs($owner)
             ->put(route('gpoa.update', $gpoa), [
+                'intent' => 'save_draft',
                 'colleges' => 'CICS',
                 'prepared_by' => 'Jane Doe',
                 'planned_activities' => [$replacementRow],
             ])
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('gpoa.edit', $gpoa));
 
         $this->assertDatabaseHas('gpoa_activities', ['id' => $submittedActivity->id, 'gpoa_id' => $gpoa->id]);
         $this->assertDatabaseHas('activity_requests', ['id' => $request->id, 'gpoa_activity_id' => $submittedActivity->id]);
@@ -143,6 +146,7 @@ class GpoaPlannedActivitiesTest extends TestCase
     {
         Storage::fake('public');
         $user = User::factory()->create(['term' => '1st Term', 'school_year' => '2026-2027', 'org_name' => 'Sample Org']);
+        $this->assignGpoaReviewers($user);
 
         $this->actingAs($user)->post(route('gpoa.store'), [
             'colleges' => 'CICS',
@@ -153,7 +157,7 @@ class GpoaPlannedActivitiesTest extends TestCase
             'approved_confirmation' => '1',
             'verify' => '1',
             'planned_activities' => [$this->completeActivityPayload()],
-        ])->assertRedirect(route('dashboard'))
+        ])->assertRedirect(route('gpoa.show', Gpoa::query()->first()))
             ->assertSessionHas('clearGpoaDraftKey', 'gpoa-draft:' . $user->id . ':2026-2027');
 
         $activity = Gpoa::query()->firstOrFail()->activities()->firstOrFail();
@@ -165,6 +169,7 @@ class GpoaPlannedActivitiesTest extends TestCase
     {
         Storage::fake('public');
         $user = User::factory()->create(['term' => '1st Term', 'school_year' => '2026-2027', 'org_name' => 'Sample Org']);
+        $this->assignGpoaReviewers($user);
         $activity = $this->completeActivityPayload();
         $activity['person_in_charge'] = '';
 
@@ -186,6 +191,7 @@ class GpoaPlannedActivitiesTest extends TestCase
     {
         Storage::fake('public');
         $user = User::factory()->create(['term' => '1st Term', 'school_year' => '2026-2027', 'org_name' => 'Sample Org']);
+        $this->assignGpoaReviewers($user);
         $activity = $this->completeActivityPayload();
         $activity['facilities_materials'] = '';
 
@@ -198,7 +204,7 @@ class GpoaPlannedActivitiesTest extends TestCase
             'approved_confirmation' => '1',
             'verify' => '1',
             'planned_activities' => [$activity],
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('gpoa.show', Gpoa::query()->first()));
 
         $activity = Gpoa::query()->firstOrFail()->activities()->firstOrFail();
         $this->assertSame('', $activity->facilities_materials);
@@ -240,6 +246,7 @@ class GpoaPlannedActivitiesTest extends TestCase
         Storage::fake('public');
 
         $user = User::factory()->create(['org_name' => 'Sample Org']);
+        $this->assignGpoaReviewers($user);
         $activityData = $this->completeActivityPayload();
         $activityData['title'] = 'Leadership Seminar';
         $activityData['date'] = today()->addDays(2)->toDateString();
@@ -255,7 +262,7 @@ class GpoaPlannedActivitiesTest extends TestCase
             'planned_activities' => [$activityData],
         ]);
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('gpoa.show', Gpoa::query()->first()));
 
         $activity = Gpoa::first()->activities()->first();
 
@@ -272,6 +279,7 @@ class GpoaPlannedActivitiesTest extends TestCase
         Storage::fake('public');
 
         $user = User::factory()->create(['org_name' => 'Sample Org']);
+        $this->assignGpoaReviewers($user);
         $monthDate = today()->addMonth()->startOfMonth();
         $rangeStart = today()->addDays(2);
         $rangeEnd = today()->addDays(3);

@@ -4,6 +4,9 @@
         <h2 class="text-2xl font-bold text-gray-800">My GPOA</h2>
         <p class="text-sm text-gray-500">General Plan of Action</p>
     </div>
+    @if(auth()->user()->isAdmin() || auth()->user()->isDean() || auth()->user()->isAdviser())
+        <a href="{{ route('gpoa.review.index') }}" class="rounded-lg border border-orange-200 px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-50">Review Queue</a>
+    @endif
     @if($canSubmitGpoa)
         <a href="{{ route('gpoa.create') }}"
            class="px-4 py-2 text-white rounded-lg text-sm font-semibold bg-amber-500 transition hover:bg-amber-600">+ Submit GPOA</a>
@@ -61,16 +64,18 @@
                 <td class="px-4 py-4">{{ $gpoa->college ?? '—' }}</td>
                 <td class="px-4 py-4">{{ $gpoa->activities_count }} activities</td>
                 <td class="px-4 py-4">
-                    <span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">Approved</span>
+                    <span class="px-2 py-1 rounded-full text-xs font-bold {{ match($gpoa->status) { 'approved' => 'bg-emerald-100 text-emerald-700', 'returned' => 'bg-amber-100 text-amber-800', 'rejected' => 'bg-rose-100 text-rose-700', 'submitted', 'under_review' => 'bg-sky-100 text-sky-700', default => 'bg-slate-100 text-slate-700' } }}">{{ $gpoa->statusLabel() }}</span>
                     @if($gpoa->document_path)
-                        <a href="{{ route('gpoa.document', $gpoa) }}" data-file-viewer data-title="Approved GPOA Document" class="ml-2 text-xs font-semibold text-emerald-700 hover:underline">View approved document</a>
+                        <a href="{{ route('gpoa.document', $gpoa) }}" data-file-viewer data-title="GPOA Document" class="ml-2 text-xs font-semibold text-emerald-700 hover:underline">View document</a>
                     @endif
                 </td>
-                <td class="px-4 py-4 text-xs text-gray-500">{{ $gpoa->created_at->format('M d, Y') }}</td>
+                <td class="px-4 py-4 text-xs text-gray-500">{{ $gpoa->currentWorkflowSubmission?->submitted_at?->format('M d, Y') ?? 'Not submitted' }}</td>
                 <td class="px-4 py-4 text-center">
                     <div class="flex justify-center gap-3">
                         <a href="{{ route('gpoa.show', $gpoa) }}" class="text-sky-600 hover:underline text-xs font-semibold">View Details</a>
-                        <span class="text-xs text-slate-500">Locked after submission</span>
+                        @can('update', $gpoa)
+                            <a href="{{ route('gpoa.edit', $gpoa) }}" class="text-amber-700 hover:underline text-xs font-semibold">Edit draft</a>
+                        @endcan
                     </div>
                 </td>
             </tr>
@@ -104,15 +109,17 @@
                         <p class="mt-1 text-sm text-gray-600">College: {{ $gpoa->college ?? '—' }}</p>
                         <p class="text-sm text-gray-600">{{ $gpoa->activities_count }} activities</p>
                     </div>
-                    <span class="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-700">Approved</span>
+                    <span class="shrink-0 rounded-full px-2 py-1 text-xs font-bold {{ match($gpoa->status) { 'approved' => 'bg-emerald-100 text-emerald-700', 'returned' => 'bg-amber-100 text-amber-800', 'rejected' => 'bg-rose-100 text-rose-700', 'submitted', 'under_review' => 'bg-sky-100 text-sky-700', default => 'bg-slate-100 text-slate-700' } }}">{{ $gpoa->statusLabel() }}</span>
                 </div>
-                <p class="mt-2 text-xs text-gray-500">Submitted {{ $gpoa->created_at->format('M d, Y') }}</p>
+                <p class="mt-2 text-xs text-gray-500">Submitted {{ $gpoa->currentWorkflowSubmission?->submitted_at?->format('M d, Y') ?? 'Not submitted' }}</p>
                 <div class="mt-3 flex flex-col gap-2">
                     <a href="{{ route('gpoa.show', $gpoa) }}" class="inline-flex min-h-10 flex-1 items-center justify-center rounded-md bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800">View Details</a>
+                    @can('update', $gpoa)
+                        <a href="{{ route('gpoa.edit', $gpoa) }}" class="inline-flex min-h-10 flex-1 items-center justify-center rounded-md border border-amber-200 px-3 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50">Edit draft</a>
+                    @endcan
                     @if($gpoa->document_path)
-                        <a href="{{ route('gpoa.document', $gpoa) }}" data-file-viewer data-title="Approved GPOA Document" class="inline-flex min-h-10 flex-1 items-center justify-center rounded-md border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">View approved document</a>
+                        <a href="{{ route('gpoa.document', $gpoa) }}" data-file-viewer data-title="GPOA Document" class="inline-flex min-h-10 flex-1 items-center justify-center rounded-md border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">View document</a>
                     @endif
-                    <span class="text-center text-xs text-slate-500">Locked after submission</span>
                 </div>
             </article>
         @empty

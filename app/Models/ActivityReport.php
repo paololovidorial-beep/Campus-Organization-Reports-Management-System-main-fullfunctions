@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ActivityReport extends Model
 {
@@ -45,6 +46,21 @@ class ActivityReport extends Model
         return $this->hasMany(ActivityReportPhoto::class)->orderBy('sort_order');
     }
 
+    public function workflowSubmissions(): HasMany
+    {
+        return $this->hasMany(WorkflowSubmission::class)
+            ->where('document_type', OrganizationWorkflow::DOC_ACTIVITY_REPORT)
+            ->whereNotNull('activity_report_id')
+            ->orderBy('version');
+    }
+
+    public function currentWorkflowSubmission(): HasOne
+    {
+        return $this->hasOne(WorkflowSubmission::class)
+            ->where('document_type', OrganizationWorkflow::DOC_ACTIVITY_REPORT)
+            ->where('is_current', true);
+    }
+
     public function reviewStatusLabel(): string
     {
         if (! filled($this->narrative_report) && ! filled($this->narrative_content)) {
@@ -53,6 +69,7 @@ class ActivityReport extends Model
 
         return match ($this->status) {
             'approved' => 'Approved',
+            'under_review' => 'Under Review',
             'needs_revision' => 'Needs Revision',
             'rejected' => 'Rejected',
             default => 'For Review',

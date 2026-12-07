@@ -29,6 +29,16 @@
             @error('email') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
         </div>
 
+        <div>
+            <label for="role" class="block text-sm font-semibold text-gray-700 mb-2">System Role <span class="text-red-500">*</span></label>
+            <select id="role" name="role" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                @foreach($roleOptions as $value => $label)
+                    <option value="{{ $value }}" @selected(old('role', \App\Models\User::ROLE_SECRETARY) === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            @error('role') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+        </div>
+
         <!-- Password -->
         <div>
             <label class="block text-sm font-semibold text-gray-700 mb-2">Password <span class="text-red-500">*</span></label>

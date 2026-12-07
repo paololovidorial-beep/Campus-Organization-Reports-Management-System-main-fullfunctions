@@ -1,18 +1,33 @@
 <x-app-layout>
     <link rel="stylesheet" href="{{ asset('css/gpoa-form.css') }}">
+    @php
+        $editingActivityRequest = $editingActivityRequest ?? null;
+    @endphp
 
     <main class="page-wrapper">
         <div class="gpoa-card">
             <div class="card-header">
                 <div>
                     <p class="eyebrow">Activity Request</p>
-                    <h1>Request an Activity</h1>
-                    <p class="page-description">Submit a detailed activity request under your approved GPOA.</p>
+                    <h1>{{ $editingActivityRequest ? 'Revise Activity Request' : 'Request an Activity' }}</h1>
+                    <p class="page-description">{{ $editingActivityRequest ? 'Update the returned request and resubmit it for review.' : 'Submit a detailed activity request under your approved GPOA.' }}</p>
                 </div>
             </div>
             @include('users.partials.narrative-pending-notice', ['narrativePendingRequests' => $narrativePendingRequests])
-            <form action="{{ route('activity-requests.store') }}" method="POST" enctype="multipart/form-data" class="gpoa-form" id="requestForm" data-loading data-loading-text="Uploading…" data-unsaved-changes data-swal-loading data-swal-loading-title="Submitting activity request" data-swal-loading-message="Your activity request and documents are being submitted.">
+            @if($errors->any())
+                <div role="alert" class="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                    <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                </div>
+            @endif
+            @if($editingActivityRequest?->reject_reason)
+                <div role="status" class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <p class="font-semibold">Reviewer feedback</p>
+                    <p class="mt-1 whitespace-pre-wrap">{{ $editingActivityRequest->reject_reason }}</p>
+                </div>
+            @endif
+            <form action="{{ $editingActivityRequest ? route('activity-requests.update', $editingActivityRequest) : route('activity-requests.store') }}" method="POST" enctype="multipart/form-data" class="gpoa-form" id="requestForm" data-loading data-loading-text="Submitting…" data-unsaved-changes data-swal-loading data-swal-loading-title="{{ $editingActivityRequest ? 'Resubmitting activity request' : 'Submitting activity request' }}" data-swal-loading-message="Your activity request is being submitted for review.">
                 @csrf
+                @if($editingActivityRequest) @method('PUT') @endif
 
                 {{-- Organization Information (read-only reference) --}}
                 @php
@@ -61,6 +76,8 @@
                             ->keys()
                             ->all()
                         : [];
+                    $missingPrefillFields ??= [];
+                    $prefillFieldLabels ??= [];
                 @endphp
 
                 @php
@@ -138,7 +155,7 @@
                     <p class="text-sm text-gray-500">Planning Activity Under</p>
                     <div class="inline-flex flex-wrap items-center gap-3 bg-slate-100 rounded-2xl px-4 py-3">
                         <span class="font-semibold text-slate-800">{{ $gpoa->college }} — {{ $gpoa->term }} / SY {{ $gpoa->school_year }}</span>
-                        @if(!$fromPlannedActivity && $availableGpoas->count() > 1)
+                        @if(!$fromPlannedActivity && !$editingActivityRequest && $availableGpoas->count() > 1)
                             <form id="switchGpoaForm" method="GET" action="{{ route('activity-requests.create') }}">
                                 <label class="sr-only">Select GPOA</label>
                                 <select name="gpoa" onchange="document.getElementById('switchGpoaForm').submit()"
@@ -166,7 +183,10 @@
 
                     <div class="form-group mt-6">
                         <label for="gpoa_activity_id">Planned activity *</label>
-                        @if($fromPlannedActivity)
+                        @if($editingActivityRequest)
+                            <input type="hidden" name="gpoa_activity_id" value="{{ $editingActivityRequest->gpoa_activity_id }}">
+                            <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">{{ $gpoaActivity?->title ?? $editingActivityRequest->title }}</div>
+                        @elseif($fromPlannedActivity)
                             <input id="selectedPlannedActivityId" type="hidden" name="gpoa_activity_id" value="{{ old('gpoa_activity_id', $gpoaActivity->id) }}">
                             <div class="flex flex-wrap items-center gap-3">
                                 <span id="plannedActivityChip" class="rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900">{{ $gpoaActivity->title }} <span class="font-normal text-sky-700">· {{ $gpoa->college }} / {{ $gpoa->term }} / SY {{ $gpoa->school_year }}</span></span>
@@ -435,7 +455,11 @@
                     @if($narrativePendingRequests->isNotEmpty())
                         <button type="button" disabled class="btn-secondary min-h-11 w-full cursor-not-allowed opacity-60 md:w-auto">Narrative report pending</button>
                     @else
-                        <button type="submit" class="btn-secondary min-h-11 w-full md:w-auto">Submit Activity Request</button>
+                        @if(auth()->user()->isAdmin())
+                            <p class="text-sm text-slate-600">Organization Secretaries submit activity requests. OSDW Head accounts review requests in the Activity Request Review Queue.</p>
+                        @else
+                            <button type="submit" class="btn-secondary min-h-11 w-full md:w-auto">{{ $editingActivityRequest ? 'Resubmit Activity Request' : 'Submit Activity Request' }}</button>
+                        @endif
                     @endif
                 </div>
             </form>

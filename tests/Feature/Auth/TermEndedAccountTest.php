@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\ActivityRequest;
+use App\Models\College;
 use App\Models\Gpoa;
 use App\Models\GpoaActivity;
 use App\Models\Organization;
@@ -281,17 +282,23 @@ class TermEndedAccountTest extends TestCase
     public function test_updating_an_organization_period_does_not_overwrite_a_users_historical_period(): void
     {
         $organization = $this->organization();
+        $college = College::create(['name' => 'CICS']);
+        $organization->update(['college_id' => $college->id]);
         $user = User::factory()->create([
             'organization_id' => $organization->id,
             'term' => '2nd Term',
             'school_year' => '2025-2026',
         ]);
+        $adviser = User::factory()->create(['role' => User::ROLE_ADVISER]);
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
             ->put(route('admin.organizations.update', $organization), [
                 'name' => $organization->name,
                 'type' => $organization->type,
+                'college_id' => $college->id,
+                'adviser_user_id' => $adviser->id,
+                'secretary_user_id' => $user->id,
                 'college' => $organization->college,
                 'term' => '1st Term',
                 'school_year' => '2027-2028',

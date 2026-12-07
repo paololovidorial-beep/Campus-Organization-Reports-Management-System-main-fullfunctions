@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GpoaActivity;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -115,12 +116,13 @@ class AdminActivityMonitoringService
             ->values();
     }
 
-    public function reportActivities(): Collection
+    public function reportActivities(?Builder $gpoas = null): Collection
     {
         return GpoaActivity::query()
             ->whereHas('gpoa.user', fn ($query) => $query->where('role', '!=', 'admin'))
+            ->when($gpoas, fn (Builder $query) => $query->whereIn('gpoa_id', $gpoas->select('gpoas.id')))
             ->with([
-                'gpoa.user',
+                'gpoa.user.organization',
                 'activityRequest.report',
                 'monitoringResult',
             ])

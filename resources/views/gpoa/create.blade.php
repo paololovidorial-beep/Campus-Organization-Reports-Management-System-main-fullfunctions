@@ -357,9 +357,9 @@
                         <label for="verify">I verify that the GPOA information provided is accurate and complete.</label>
                     </div>
 
-                    <!-- Submit Button -->
                     <div class="form-actions mt-8">
-                                <button type="submit" class="btn-primary" :disabled="submitting" x-text="submitting ? 'Submitting...' : 'Submit GPOA'">Submit GPOA</button>
+                        <button type="submit" class="btn-secondary" data-intent="save_draft" :disabled="submitting">Save Draft</button>
+                        <button type="submit" class="btn-primary" data-intent="submit" :disabled="submitting">Submit for Review</button>
                     </div>
                 </section>
             </form>

@@ -3,7 +3,26 @@
     <a href="{{ route('gpoa.index') }}" class="text-sky-600 text-sm hover:underline">← Back to My GPOA</a>
     <h2 class="text-2xl font-bold text-gray-800 mt-2">GPOA Details</h2>
     <p class="text-sm text-gray-500">{{ $gpoa->term }} / SY {{ $gpoa->school_year }}</p>
-    <span class="mt-3 inline-flex rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600">Locked after submission. Contact your administrator to request changes.</span>
+    @php
+        $statusClasses = match($gpoa->status) {
+            'approved' => 'bg-emerald-100 text-emerald-700',
+            'returned' => 'bg-amber-100 text-amber-800',
+            'rejected' => 'bg-rose-100 text-rose-700',
+            'submitted', 'under_review' => 'bg-sky-100 text-sky-700',
+            default => 'bg-slate-100 text-slate-600',
+        };
+        $currentSubmission = $gpoa->currentWorkflowSubmission;
+    @endphp
+    <span class="mt-3 inline-flex rounded-full px-3 py-1 text-sm font-semibold {{ $statusClasses }}">{{ $gpoa->statusLabel() }}</span>
+    @can('update', $gpoa)
+        <a href="{{ route('gpoa.edit', $gpoa) }}" class="ml-2 inline-flex min-h-9 items-center rounded-md border border-sky-200 px-3 text-sm font-semibold text-sky-700 hover:bg-sky-50">Edit draft</a>
+    @endcan
+    @if($currentSubmission?->approval_remarks)
+        <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p class="font-semibold">{{ $gpoa->status === 'returned' ? 'Reviewer feedback' : 'Latest reviewer remarks' }}</p>
+            <p class="mt-1 whitespace-pre-line">{{ $currentSubmission->approval_remarks }}</p>
+        </div>
+    @endif
     @if($gpoa->validation_status)
         <div class="mt-3 rounded-lg border px-4 py-3 text-sm {{ $gpoa->validation_status === 'valid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : ($gpoa->validation_status === 'needs_review' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-rose-200 bg-rose-50 text-rose-800') }}">
             <p class="font-semibold">Document validation: {{ str_replace('_', ' ', ucfirst($gpoa->validation_status)) }}</p>
@@ -16,7 +35,7 @@
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
     <div class="bg-white rounded-xl border p-4">
         <p class="text-xs text-gray-500 uppercase">Status</p>
-        <span class="mt-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">Approved</span>
+        <span class="mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $statusClasses }}">{{ $gpoa->statusLabel() }}</span>
     </div>
     <div class="bg-white rounded-xl border p-4">
         <p class="text-xs text-gray-500 uppercase">College</p>
@@ -30,8 +49,8 @@
 
 @if($gpoa->document_path)
 <div class="mb-6">
-    <a href="{{ route('gpoa.document', $gpoa) }}" data-file-viewer data-title="Approved GPOA Document"
-    class="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-lg text-sm font-semibold hover:bg-emerald-200">View Approved GPOA Document</a>
+    <a href="{{ route('gpoa.document', $gpoa) }}" data-file-viewer data-title="GPOA Document"
+    class="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-lg text-sm font-semibold hover:bg-emerald-200">View GPOA Document</a>
 </div>
 @endif
 
@@ -44,7 +63,7 @@
         <tbody class="divide-y">
             <tr>
                 <td class="px-6 py-3 font-semibold text-gray-700 bg-gray-50 w-1/3">Organization</td>
-                <td class="px-6 py-3">{{ auth()->user()->org_name ?? auth()->user()->name ?? '—' }}</td>
+                <td class="px-6 py-3">{{ $gpoa->user?->organization?->name ?? $gpoa->user?->org_name ?? $gpoa->user?->name ?? '—' }}</td>
             </tr>
             <tr>
                 <td class="px-6 py-3 font-semibold text-gray-700 bg-gray-50 w-1/3">College</td>
@@ -211,4 +230,60 @@
         @endforelse
     </div>
 </div>
+
+@if($versions->isNotEmpty())
+    <section class="mb-8 rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="border-b bg-slate-50 px-6 py-4">
+            <h3 class="font-bold text-slate-800">Submission and Review History</h3>
+            <p class="mt-1 text-sm text-slate-500">Each version preserves the GPOA content and document as submitted.</p>
+        </div>
+        <div class="divide-y">
+            @foreach($versions as $version)
+                <article class="p-5">
+                    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div>
+                            <h4 class="font-semibold text-slate-900">Version {{ $version->version }} · {{ ucfirst(str_replace('_', ' ', $version->status)) }}</h4>
+                            <p class="mt-1 text-xs text-slate-500">Submitted {{ $version->submitted_at?->format('M d, Y g:i A') ?? '—' }}{{ $version->is_current ? ' · Current' : '' }}</p>
+                            @if($version->approval_remarks)
+                                <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{ $version->approval_remarks }}</p>
+                            @endif
+                        </div>
+                        @if($version->file_path)
+                            <a href="{{ route('gpoa.versions.document', [$gpoa, $version]) }}" data-file-viewer data-title="GPOA Version {{ $version->version }}" class="inline-flex min-h-10 items-center rounded-md border border-sky-200 px-3 text-sm font-semibold text-sky-700 hover:bg-sky-50">View submitted PDF</a>
+                        @endif
+                    </div>
+                    @if($version->snapshot)
+                        <details class="mt-3">
+                            <summary class="cursor-pointer text-sm font-medium text-slate-600">View this version's activity snapshot</summary>
+                            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                                @foreach($version->snapshot['activities'] ?? [] as $activity)
+                                    <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                        <p class="font-semibold text-slate-800">{{ $activity['title'] ?: 'Untitled activity' }}</p>
+                                        <p class="mt-1 whitespace-pre-line text-xs text-slate-600">{{ $activity['objectives'] ?? 'No objectives provided.' }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
+                </article>
+            @endforeach
+        </div>
+        @if($events->isNotEmpty())
+            <div class="border-t bg-slate-50 px-6 py-4">
+                <h4 class="font-semibold text-slate-800">Actions</h4>
+                <ol class="mt-3 space-y-3">
+                    @foreach($events as $event)
+                        <li class="flex gap-3 text-sm">
+                            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-600"></span>
+                            <div>
+                                <p class="text-slate-700">{{ $event->description }}</p>
+                                <p class="text-xs text-slate-500">{{ $event->user?->name ?? 'System' }} · {{ $event->created_at?->format('M d, Y g:i A') ?? '—' }}</p>
+                            </div>
+                        </li>
+                    @endforeach
+                </ol>
+            </div>
+        @endif
+    </section>
+@endif
 </x-app-layout>

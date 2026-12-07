@@ -36,21 +36,16 @@
                     </div>
 
                     <div>
-                        <label for="college" class="block text-sm font-semibold text-slate-700 mb-2">College / Unit <span class="text-rose-500">*</span></label>
-                        <select id="college" name="college" required
+                        <label for="college_id" class="block text-sm font-semibold text-slate-700 mb-2">College / Unit <span class="text-rose-500">*</span></label>
+                        <select id="college_id" name="college_id" required
                                 class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100">
                             <option value="">Select college</option>
-                            <option value="CTED" {{ old('college')=='CTED' ? 'selected' : '' }}>CTED</option>
-                            <option value="CCJE" {{ old('college')=='CCJE' ? 'selected' : '' }}>CCJE</option>
-                            <option value="CHM" {{ old('college')=='CHM' ? 'selected' : '' }}>CHM</option>
-                            <option value="CFAS" {{ old('college')=='CFAS' ? 'selected' : '' }}>CFAS</option>
-                            <option value="CBEA" {{ old('college')=='CBEA' ? 'selected' : '' }}>CBEA</option>
-                            <option value="CIT" {{ old('college')=='CIT' ? 'selected' : '' }}>CIT</option>
-                            <option value="CICS" {{ old('college')=='CICS' ? 'selected' : '' }}>CICS</option>
-                            <option value="University-Wide" {{ old('college')=='University-Wide' ? 'selected' : '' }}>University-Wide</option>
+                            @foreach($colleges as $college)
+                                <option value="{{ $college->id }}" @selected((string) old('college_id') === (string) $college->id)>{{ $college->name }}{{ $college->code ? ' ('.$college->code.')' : '' }}</option>
+                            @endforeach
                         </select>
-                        @error('college')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
-                        @error('college')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        @error('college_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        @if($colleges->isEmpty())<p class="mt-2 text-sm text-amber-700">Add a college and assign its Dean before registering an organization.</p>@endif
                     </div>
 
                     <div>
@@ -106,6 +101,19 @@
             </div>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
+                <h3 class="text-lg font-semibold text-slate-900 mb-5">Organization Adviser</h3>
+                <div class="mb-6">
+                    <label for="adviser_user_id" class="block text-sm font-semibold text-slate-700 mb-2">Assigned Adviser <span class="text-rose-500">*</span></label>
+                    <select id="adviser_user_id" name="adviser_user_id" required
+                            class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100">
+                        <option value="">Select an Adviser</option>
+                        @foreach($advisers as $adviser)
+                            <option value="{{ $adviser->id }}" @selected((string) old('adviser_user_id') === (string) $adviser->id)>{{ $adviser->name }} — {{ $adviser->email }}</option>
+                        @endforeach
+                    </select>
+                    @error('adviser_user_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                    @if($advisers->isEmpty())<p class="mt-2 text-sm text-amber-700">Create an Organization Adviser account in Manage Users first.</p>@endif
+                </div>
                 <h3 class="text-lg font-semibold text-slate-900 mb-5">Secretary Account</h3>
                 <div class="space-y-4">
                     <div>

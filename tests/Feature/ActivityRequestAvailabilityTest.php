@@ -11,18 +11,22 @@ use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesGpoaReviewAssignments;
 use Tests\TestCase;
 
 class ActivityRequestAvailabilityTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesGpoaReviewAssignments;
 
     public function test_report_submitted_activity_does_not_block_new_activity_requests(): void
     {
         $user = User::factory()->create([
+            'role' => User::ROLE_SECRETARY,
             'term' => '1st Term',
             'school_year' => '2026-2027',
         ]);
+        $this->assignGpoaReviewers($user);
 
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
@@ -399,9 +403,11 @@ class ActivityRequestAvailabilityTest extends TestCase
         $this->travelTo('2026-10-01 09:00:00');
 
         $user = User::factory()->create([
+            'role' => User::ROLE_SECRETARY,
             'term' => '1st Term',
             'school_year' => '2026-2027',
         ]);
+        $this->assignGpoaReviewers($user);
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
             'term' => '1st Term',
@@ -630,7 +636,12 @@ class ActivityRequestAvailabilityTest extends TestCase
 
     public function test_activity_request_allows_a_title_that_differs_from_the_planned_activity(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'role' => User::ROLE_SECRETARY,
+            'term' => '1st Term',
+            'school_year' => '2026-2027',
+        ]);
+        $this->assignGpoaReviewers($user);
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
             'term' => '1st Term',
@@ -661,7 +672,8 @@ class ActivityRequestAvailabilityTest extends TestCase
     public function test_activity_request_syncs_detail_fields_to_the_linked_planned_activity(): void
     {
         Storage::fake('public');
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => User::ROLE_SECRETARY]);
+        $this->assignGpoaReviewers($user);
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
             'term' => '1st Term',
@@ -822,7 +834,12 @@ class ActivityRequestAvailabilityTest extends TestCase
 
     private function makeRequestContext(string $title, string $date, string $venue): array
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'role' => User::ROLE_SECRETARY,
+            'term' => '1st Term',
+            'school_year' => '2026-2027',
+        ]);
+        $this->assignGpoaReviewers($user);
         $gpoa = Gpoa::create([
             'user_id' => $user->id,
             'term' => '1st Term',

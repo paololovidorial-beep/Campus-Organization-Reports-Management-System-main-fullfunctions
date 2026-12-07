@@ -38,9 +38,11 @@
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Role</label>
                 <select name="role" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
-                    <option value="user"  {{ old('role',$user->role)=='user' ?'selected':'' }}>User</option>
-                    <option value="admin" {{ old('role',$user->role)=='admin'?'selected':'' }}>Admin</option>
+                    @foreach($roleOptions as $value => $label)
+                        <option value="{{ $value }}" @selected(old('role', $user->role) === $value)>{{ $label }}</option>
+                    @endforeach
                 </select>
+                @error('role')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Position in Org</label>

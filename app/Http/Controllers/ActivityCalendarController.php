@@ -7,6 +7,7 @@ use App\Models\GpoaActivity;
 use App\Models\User;
 use App\Models\Venue;
 use App\Services\VenueAvailabilityService;
+use App\Services\OrganizationAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -14,7 +15,7 @@ use Illuminate\Support\Carbon;
 
 class ActivityCalendarController extends Controller
 {
-    public function index(Request $request, VenueAvailabilityService $venueAvailability): View
+    public function index(Request $request, VenueAvailabilityService $venueAvailability, OrganizationAccessService $organizationAccess): View
     {
         $validated = $request->validate([
             'month' => ['nullable', 'date_format:Y-m'],
@@ -31,14 +32,14 @@ class ActivityCalendarController extends Controller
             : Carbon::now()->startOfMonth();
         $startOfMonth = $month->copy()->startOfMonth();
         $endOfMonth = $month->copy()->endOfMonth();
+        $user = $request->user();
+        $visibleGpoas = $organizationAccess->gpoasFor($user);
+        $visibleRequests = $organizationAccess->activityRequestsFor($user);
 
         $gpoaActivities = GpoaActivity::query()
             ->whereDate('date', '<=', $endOfMonth->toDateString())
             ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $startOfMonth->toDateString()))
-            ->when(! $request->user()->isAdmin(), fn ($query) => $query->whereHas(
-                'gpoa',
-                fn ($gpoaQuery) => $gpoaQuery->where('user_id', $request->user()->id)
-            ))
+            ->when(! $user->isAdmin(), fn ($query) => $query->whereIn('gpoa_id', (clone $visibleGpoas)->select('id')))
             ->with(['gpoa.user.organization', 'activityRequest.user.organization', 'activityRequest.gpoa', 'activityRequest.venueRecord:id,name'])
             ->orderBy('date')
             ->orderBy('title')
@@ -50,7 +51,7 @@ class ActivityCalendarController extends Controller
             ->whereDate('date', '<=', $endOfMonth->toDateString())
             ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $startOfMonth->toDateString()))
             ->with(['user.organization', 'gpoa.user.organization', 'venueRecord:id,name'])
-            ->when(! $request->user()->isAdmin(), fn ($query) => $query->where('user_id', $request->user()->id))
+            ->when(! $user->isAdmin(), fn ($query) => $query->whereIn('id', (clone $visibleRequests)->select('id')))
             ->whereNull('gpoa_activity_id')
             ->orderBy('date')
             ->orderBy('title')

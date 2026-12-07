@@ -10,6 +10,11 @@ class OrganizationWorkflow extends Model
 {
     public const STAGE_GPOA_PENDING = 'gpoa_pending';
     public const STAGE_GPOA_SUBMITTED = 'gpoa_submitted';
+    public const STAGE_GPOA_ADVISER_REVIEW = 'gpoa_adviser_review';
+    public const STAGE_GPOA_DEAN_REVIEW = 'gpoa_dean_review';
+    public const STAGE_GPOA_OSDW_REVIEW = 'gpoa_osdw_review';
+    public const STAGE_GPOA_RETURNED = 'gpoa_returned';
+    public const STAGE_GPOA_REJECTED = 'gpoa_rejected';
     public const STAGE_GPOA_APPROVED = 'gpoa_approved';
     public const STAGE_COMM_SUBMITTED = 'comm_submitted';
     public const STAGE_COMM_APPROVED = 'comm_approved';

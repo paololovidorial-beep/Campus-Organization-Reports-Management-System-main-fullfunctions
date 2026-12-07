@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureTermsAccepted;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\RunDueScheduledTasks;
 use App\Http\Middleware\SecurityHeaders;
+use App\Console\Commands\SendDocumentDeadlineReminders;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands()
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
         $middleware->appendToGroup('web', SecurityHeaders::class);
@@ -33,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule) {
         $schedule->command('backup:run')->hourly()->withoutOverlapping();
         $schedule->call(fn () => Cache::put('scheduler_last_run_at', now()))->everyMinute();
+        $schedule->command(SendDocumentDeadlineReminders::class)->dailyAt('08:00')->withoutOverlapping();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (TokenMismatchException $exception, Request $request) {

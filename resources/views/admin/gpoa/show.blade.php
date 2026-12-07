@@ -1,7 +1,14 @@
 <x-app-layout>
     @php
-        $orgName = $gpoa->user->org_name ?? $gpoa->user->name;
-        $submittedDate = $gpoa->created_at->format('M d, Y');
+        $orgName = $gpoa->user->organization?->name ?? $gpoa->user->org_name ?? $gpoa->user->name;
+        $submittedDate = $gpoa->currentWorkflowSubmission?->submitted_at?->format('M d, Y') ?? 'Not submitted';
+        $statusClasses = match($gpoa->status) {
+            'approved' => 'bg-emerald-100 text-emerald-700',
+            'returned' => 'bg-amber-100 text-amber-800',
+            'rejected' => 'bg-rose-100 text-rose-700',
+            'submitted', 'under_review' => 'bg-sky-100 text-sky-700',
+            default => 'bg-slate-100 text-slate-700',
+        };
     @endphp
 
     <div class="min-h-screen bg-slate-100">
@@ -27,9 +34,9 @@
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="flex items-center gap-3">
                         <span class="inline-flex items-center rounded-full bg-sky-100 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-sky-800">GPOA</span>
-                        <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">Approved</span>
+                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold {{ $statusClasses }}">{{ $gpoa->statusLabel() }}</span>
                         @if($gpoa->document_path)
-                            <a href="{{ route('admin.gpoa.document', $gpoa) }}" data-file-viewer data-title="Approved GPOA Document" class="text-xs font-semibold text-emerald-700 underline">View approved document</a>
+                            <a href="{{ route('admin.gpoa.document', $gpoa) }}" data-file-viewer data-title="GPOA Document" class="text-xs font-semibold text-emerald-700 underline">View document</a>
                         @endif
                         @if($gpoa->validation_status)
                             <span class="inline-flex rounded-full px-2 py-1 text-xs font-semibold {{ $gpoa->validation_status === 'valid' ? 'bg-emerald-100 text-emerald-700' : ($gpoa->validation_status === 'needs_review' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700') }}">Validation: {{ str_replace('_', ' ', ucfirst($gpoa->validation_status)) }}</span>

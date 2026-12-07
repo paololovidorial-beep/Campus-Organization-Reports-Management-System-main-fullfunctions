@@ -16,6 +16,11 @@ class OrganizationMemberFacebookUrlTest extends TestCase
     {
         [$organization, $user] = $this->createOrganizationAndUser();
 
+        $this->actingAs($user)
+            ->get(route('organization.members.index'))
+            ->assertOk()
+            ->assertSee('Org Chart Members');
+
         foreach (['http://facebook.com/orgtrack', 'https://facebook.com/orgtrack'] as $url) {
             $this->actingAs($user)
                 ->post(route('organization.members.store'), [

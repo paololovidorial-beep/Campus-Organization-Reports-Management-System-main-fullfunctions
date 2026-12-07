@@ -83,6 +83,21 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_admin_user_creation_rejects_roles_outside_the_four_supported_roles(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)->post(route('admin.users.store'), [
+            'name' => 'New Account',
+            'email' => 'new-account@example.test',
+            'password' => 'StrongPassword123!',
+            'password_confirmation' => 'StrongPassword123!',
+            'role' => 'system_admin',
+        ])->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'new-account@example.test']);
+    }
+
     public function test_regular_user_login_discards_an_intended_admin_url(): void
     {
         $user = User::factory()->create([

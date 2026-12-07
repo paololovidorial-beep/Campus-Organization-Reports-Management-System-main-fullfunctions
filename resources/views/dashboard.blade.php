@@ -120,8 +120,8 @@
     $semester = str_replace('Term', 'Semester', $term);
     $academicYear = str_replace('-', '–', $schoolYear);
 
-    $statusLabel = $gpoa ? 'GPOA submitted' : 'GPOA not submitted';
-    $showActionRequired = ! $gpoa;
+    $statusLabel = $gpoa ? $gpoa->statusLabel() : 'GPOA not submitted';
+    $showActionRequired = ! $gpoa || $gpoa->isEditable();
     $activityCounts = $counts ?? ['Pending' => 0, 'Ongoing' => 0, 'Completed' => 0, 'Late' => 0];
     $totalCount = $gpoa ? ($totalCount ?? 0) : 0;
     $statusCards = [
@@ -189,7 +189,7 @@
         <div class="min-w-0">
             <p class="stat-label text-[10px] font-semibold uppercase tracking-wider text-white/70">Current Status</p>
             <div class="status-badge mt-1 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-xs font-semibold backdrop-blur-sm">
-                <span class="h-2 w-2 rounded-full {{ $gpoa ? 'bg-emerald-400' : 'bg-slate-300' }} shrink-0"></span>
+                <span class="h-2 w-2 rounded-full {{ $gpoa?->status === 'approved' ? 'bg-emerald-400' : ($gpoa ? 'bg-amber-300' : 'bg-slate-300') }} shrink-0"></span>
                 <span>{{ $statusLabel }}</span>
             </div>
         </div>
@@ -204,7 +204,7 @@
             </span>
             <div>
                 <h2 class="text-lg font-bold text-gray-900">Action Required</h2>
-                <p class="text-gray-800 font-medium">Submit your GPOA to start monitoring your activities.</p>
+                <p class="text-gray-800 font-medium">{{ $gpoa?->status === 'returned' ? 'Revise your GPOA using the reviewer feedback, then resubmit it.' : ($gpoa ? 'Complete your GPOA draft and submit it for review.' : 'Prepare and submit your GPOA to begin the review process.') }}</p>
             </div>
         </div>
     </div>
@@ -323,7 +323,7 @@
             <div class="flex items-center gap-2">
                 <h3 class="text-base font-bold text-gray-900">GPOA</h3>
                 @if($gpoa)
-                    <x-status-pill status="Submitted" />
+                    <span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">{{ $gpoa->statusLabel() }}</span>
                 @else
                     <span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">Not submitted</span>
                 @endif
@@ -334,6 +334,9 @@
         <div class="flex flex-wrap items-center gap-2">
             @if($gpoa)
                 <a href="{{ route('gpoa.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:text-slate-900">View GPOA</a>
+                @can('update', $gpoa)
+                    <a href="{{ route('gpoa.edit', $gpoa) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-amber-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-amber-600">Continue Draft</a>
+                @endcan
             @else
                 @if($canSubmitGpoa)
                     <a href="{{ route('gpoa.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-700">Submit GPOA</a>

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\GpoaActivity;
 use App\Models\User;
+use App\Services\OrganizationAccessService;
 
 class GpoaActivityPolicy
 {
@@ -14,35 +15,37 @@ class GpoaActivityPolicy
 
     public function view(User $user, GpoaActivity $gpoaActivity): bool
     {
-        return $this->allowsOrganizationAccess($user, $gpoaActivity->gpoa?->user?->organization_id);
+        return ($user->isSecretary() && $user->id === $gpoaActivity->gpoa?->user_id)
+            || app(OrganizationAccessService::class)->canAccess($user, $gpoaActivity->gpoa?->user?->organization_id);
     }
 
     public function update(User $user, GpoaActivity $gpoaActivity): bool
     {
-        return $this->allowsOrganizationAccess($user, $gpoaActivity->gpoa?->user?->organization_id);
+        return $user->isAdmin();
     }
 
     public function archive(User $user, GpoaActivity $gpoaActivity): bool
     {
-        return $this->allowsOrganizationAccess($user, $gpoaActivity->gpoa?->user?->organization_id);
+        return $this->canManageOwnOrganizationActivity($user, $gpoaActivity);
     }
 
     public function restore(User $user, GpoaActivity $gpoaActivity): bool
     {
-        return $this->allowsOrganizationAccess($user, $gpoaActivity->gpoa?->user?->organization_id);
+        return $this->canManageOwnOrganizationActivity($user, $gpoaActivity);
     }
 
     public function delete(User $user, GpoaActivity $gpoaActivity): bool
     {
-        return $this->allowsOrganizationAccess($user, $gpoaActivity->gpoa?->user?->organization_id);
+        return $user->isAdmin();
     }
 
-    protected function allowsOrganizationAccess(User $user, ?int $organizationId): bool
+    private function canManageOwnOrganizationActivity(User $user, GpoaActivity $gpoaActivity): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
+        $owner = $gpoaActivity->gpoa?->user;
 
-        return $organizationId !== null && $organizationId !== 0 && (int) $user->organization_id === (int) $organizationId;
+        return $user->isAdmin()
+            || ($user->isSecretary()
+                && $owner?->id === $user->id
+                && app(OrganizationAccessService::class)->canAccess($user, $owner->organization_id));
     }
 }

@@ -5,15 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\ActivityRequest;
 use App\Models\Gpoa;
 use App\Models\GpoaActivity;
-use App\Models\User;
-use App\Models\UserNotification;
+use App\Models\Venue;
+use App\Services\ActivityRequestWorkflowService;
 use App\Services\ActivityRequestEligibility;
+use App\Services\OrganizationAccessService;
 use App\Services\VenueAvailabilityService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ActivityRequestController extends Controller
 {
@@ -32,14 +35,19 @@ class ActivityRequestController extends Controller
             'gpoaActivity',
             'report.photos',
             'report.reviewer',
+            'report.currentWorkflowSubmission',
+            'report.workflowSubmissions.reviewer',
+            'report.workflowSubmissions.events.user',
             'monitoringResult.admin',
             'monitoringResult',
             'programFlows',
+            'workflowSubmissions.reviewer',
+            'workflowSubmissions.events.user',
             'venueRecord' => fn ($query) => $query->withCount(['scheduledRequests', 'futureReservationRequests']),
         ]);
 
         $gpoaActivity = $activityRequest->gpoaActivity;
-    $reviewerRemarks = $activityRequest->monitoringResult ?? $gpoaActivity?->monitoringResult;
+        $reviewerRemarks = $activityRequest->monitoringResult ?? $gpoaActivity?->monitoringResult;
         $activityNumber = null;
 
         if ($gpoaActivity?->date && $gpoaActivity->gpoa) {
@@ -51,7 +59,22 @@ class ActivityRequestController extends Controller
             $activityNumber = $activityNumber === false ? null : $activityNumber + 1;
         }
 
-        return view('users.activity-request-show', compact('activityRequest', 'activityNumber', 'reviewerRemarks'));
+        $user = auth()->user();
+        $canReview = $user->can('review', $activityRequest);
+        $canReviewReport = $activityRequest->report !== null
+            && $user->can('review', $activityRequest->report);
+        $canEdit = $user->can('revise', $activityRequest);
+        $canCancel = $user->can('cancel', $activityRequest);
+
+        return view('users.activity-request-show', compact(
+            'activityRequest',
+            'activityNumber',
+            'reviewerRemarks',
+            'canReview',
+            'canReviewReport',
+            'canEdit',
+            'canCancel'
+        ));
     }
 
     public function downloadPdf(ActivityRequest $activityRequest)
@@ -102,7 +125,7 @@ class ActivityRequestController extends Controller
             ->download('activity-request-' . $activityRequest->id . '.pdf');
     }
 
-    public function monitor(Request $request, ActivityRequestEligibility $eligibility)
+    public function monitor(Request $request, ActivityRequestEligibility $eligibility, OrganizationAccessService $organizationAccess)
     {
         $user = auth()->user();
         $term = $user->term ?? '1st Term';
@@ -110,7 +133,7 @@ class ActivityRequestController extends Controller
         $narrativePendingRequests = $eligibility->pendingNarratives($user, $term, $schoolYear);
         $pendingNarrativeRequestIds = $narrativePendingRequests->pluck('id')->all();
 
-        $gpoas = Gpoa::where('user_id', $user->id)
+        $gpoas = $organizationAccess->gpoasFor($user)
             ->where('term', $term)
             ->where('school_year', $schoolYear)
             ->with([
@@ -201,7 +224,7 @@ class ActivityRequestController extends Controller
 
     public function statuses()
     {
-        $requests = ActivityRequest::where('user_id', auth()->id())
+        $requests = app(OrganizationAccessService::class)->activityRequestsFor(auth()->user())
             ->with(['gpoaActivity' => fn ($query) => $query->withMonitoringData(), 'report', 'monitoringResult'])
             ->latest()
             ->get();
@@ -215,9 +238,14 @@ class ActivityRequestController extends Controller
         ]);
     }
 
-    public function create(Request $request, ActivityRequestEligibility $eligibility)
+    public function create(
+        Request $request,
+        ActivityRequestEligibility $eligibility,
+        OrganizationAccessService $organizationAccess
+    )
     {
         $user = auth()->user();
+        abort_unless($user->isAdmin() || $user->isSecretary(), 403);
         $term = $user->term ?? '1st Term';
         $schoolYear = $user->school_year ?? (date('Y') . '-' . (date('Y') + 1));
         $narrativePendingRequests = $eligibility->pendingNarratives($user, $term, $schoolYear);
@@ -226,7 +254,12 @@ class ActivityRequestController extends Controller
             $requestedActivity = GpoaActivity::with('gpoa')->find($request->query('activity'));
             if ($requestedActivity
                 && (string) $requestedActivity->gpoa_id === (string) $request->query('gpoa')
-                && (int) $requestedActivity->gpoa?->user_id === (int) $user->id
+                && ($user->isAdmin()
+                    || $organizationAccess->canAccess($user, $requestedActivity->gpoa?->user?->organization_id)
+                    || ($user->isSecretary()
+                        && (int) $user->id === (int) $requestedActivity->gpoa?->user_id
+                        && $requestedActivity->gpoa?->user?->organization_id === null))
+                && $requestedActivity->gpoa?->status === 'approved'
                 && ! $requestedActivity->activity_request_id
                 && ! $requestedActivity->archived_at) {
                 return redirect()->route('activity-requests.create-from-activity', $requestedActivity);
@@ -236,9 +269,10 @@ class ActivityRequestController extends Controller
         $term = $user->term ?? '1st Term';
         $schoolYear = $user->school_year ?? (date('Y') . '-' . (date('Y') + 1));
 
-        $availableGpoas = Gpoa::where('user_id', auth()->id())
+        $availableGpoas = $organizationAccess->gpoasFor($user)
             ->where('term', $term)
             ->where('school_year', $schoolYear)
+            ->where('status', 'approved')
             ->with('activities')
             ->orderBy('school_year', 'desc')
             ->orderByRaw("CASE WHEN term = '1st Term' THEN 0 ELSE 1 END")
@@ -251,6 +285,12 @@ class ActivityRequestController extends Controller
 
         $selectedGpoaId = $request->query('gpoa') ?: $availableGpoas->first()->id;
         $gpoa = $availableGpoas->firstWhere('id', $selectedGpoaId) ?: $availableGpoas->first();
+        $programFlows = collect();
+        $prefill = [];
+        $fromPlannedActivity = false;
+        $gpoaActivity = null;
+        $editingActivityRequest = null;
+        $missingPrefillFields = [];
         $selectedActivityId = null;
         $requestedActivityId = $request->query('activity');
         if ($requestedActivityId !== null) {
@@ -260,7 +300,7 @@ class ActivityRequestController extends Controller
             }
         }
 
-        $categoryCounts = ActivityRequest::where('user_id', auth()->id())
+        $categoryCounts = ActivityRequest::where('gpoa_id', $gpoa->id)
             ->where('gpoa_id', $gpoa->id)
             ->selectRaw('category, count(*) as count')
             ->groupBy('category')
@@ -287,14 +327,34 @@ class ActivityRequestController extends Controller
             'limitCount',
             'atCap',
             'activityLimitTemplate',
-            'narrativePendingRequests'
+            'narrativePendingRequests',
+            'programFlows',
+            'prefill',
+            'fromPlannedActivity',
+            'gpoaActivity',
+            'editingActivityRequest',
+            'missingPrefillFields'
         ));
     }
 
-    public function createFromActivity(GpoaActivity $gpoaActivity, ActivityRequestEligibility $eligibility)
+    public function createFromActivity(
+        GpoaActivity $gpoaActivity,
+        ActivityRequestEligibility $eligibility,
+        OrganizationAccessService $organizationAccess
+    )
     {
+        abort_unless(auth()->user()->isAdmin() || auth()->user()->isSecretary(), 403);
         $gpoaActivity->load(['gpoa.user', 'gpoa.activities', 'activityRequest', 'activityRequest.programFlows']);
-        abort_unless((int) $gpoaActivity->gpoa?->user_id === (int) auth()->id(), 403);
+        abort_unless(
+            $gpoaActivity->gpoa
+                && (auth()->user()->isAdmin()
+                    || $organizationAccess->canAccess(auth()->user(), $gpoaActivity->gpoa->user?->organization_id)
+                    || (auth()->user()->isSecretary()
+                        && (int) auth()->id() === (int) $gpoaActivity->gpoa->user_id
+                        && $gpoaActivity->gpoa->user?->organization_id === null)),
+            403
+        );
+        abort_unless($gpoaActivity->gpoa->status === 'approved', 403);
 
         if ($gpoaActivity->activityRequest) {
             return redirect()->route('activity-requests.show', $gpoaActivity->activityRequest)
@@ -311,7 +371,8 @@ class ActivityRequestController extends Controller
         $schoolYear = $user->school_year ?? (date('Y') . '-' . (date('Y') + 1));
         $narrativePendingRequests = $eligibility->pendingNarratives($user, $term, $schoolYear);
         $gpoa = $gpoaActivity->gpoa;
-        $availableGpoas = Gpoa::where('user_id', $user->id)
+        $availableGpoas = $organizationAccess->gpoasFor($user)
+            ->where('status', 'approved')
             ->with('activities')
             ->orderByDesc('school_year')
             ->orderByRaw("CASE WHEN term = '1st Term' THEN 0 ELSE 1 END")
@@ -347,7 +408,7 @@ class ActivityRequestController extends Controller
             ])
             ->values()
             ->all();
-        $categoryCounts = ActivityRequest::where('user_id', $user->id)
+        $categoryCounts = ActivityRequest::where('gpoa_id', $gpoa->id)
             ->where('gpoa_id', $gpoa->id)
             ->selectRaw('category, count(*) as count')
             ->groupBy('category')
@@ -366,9 +427,154 @@ class ActivityRequestController extends Controller
         ));
     }
 
-    public function store(Request $request, VenueAvailabilityService $venueAvailability, ActivityRequestEligibility $eligibility)
+    public function edit(ActivityRequest $activityRequest, OrganizationAccessService $organizationAccess, ActivityRequestEligibility $eligibility)
     {
+        $this->authorize('revise', $activityRequest);
+        $activityRequest->load(['gpoa.activities', 'gpoaActivity', 'programFlows']);
         $user = auth()->user();
+        $gpoa = $organizationAccess->gpoasFor($user)
+            ->whereKey($activityRequest->gpoa_id)
+            ->where('status', 'approved')
+            ->firstOrFail();
+        $availableGpoas = $organizationAccess->gpoasFor($user)
+            ->where('status', 'approved')
+            ->with('activities')
+            ->orderByDesc('school_year')
+            ->orderByRaw("CASE WHEN term = '1st Term' THEN 0 ELSE 1 END")
+            ->get();
+        $selectedGpoaId = $gpoa->id;
+        $selectedActivityId = $activityRequest->gpoa_activity_id;
+        $activityLimits = config('gpoa_activity_limits', []);
+        $categoryCounts = ActivityRequest::query()
+            ->where('gpoa_id', $gpoa->id)
+            ->where('id', '!=', $activityRequest->id)
+            ->selectRaw('category, count(*) as count')
+            ->groupBy('category')
+            ->pluck('count', 'category')
+            ->toArray();
+        $usedCount = array_sum($categoryCounts);
+        $limitCount = array_sum($activityLimits);
+        $atCap = $usedCount >= $limitCount;
+        $activityLimitTemplate = (object) ['used' => $usedCount, 'limit' => $limitCount];
+        $narrativePendingRequests = $eligibility->pendingNarratives(
+            $user,
+            $gpoa->term,
+            $gpoa->school_year
+        );
+        $prefill = [
+            'title' => $activityRequest->title,
+            'category' => $activityRequest->category,
+            'sdgs' => $activityRequest->sdgs ?? [],
+            'date' => $activityRequest->date?->toDateString(),
+            'end_date' => $activityRequest->end_date?->toDateString() ?? '',
+            'start_time' => $activityRequest->start_time ? substr((string) $activityRequest->start_time, 0, 5) : '',
+            'end_time' => $activityRequest->end_time ? substr((string) $activityRequest->end_time, 0, 5) : '',
+            'venue' => $activityRequest->venue,
+            'objectives' => $activityRequest->objectives,
+            'expected_outcome' => $activityRequest->expected_outcome,
+            'plan_key_strategy' => $activityRequest->plan_key_strategy,
+            'target_participants' => $activityRequest->target_participants,
+            'person_in_charge' => $activityRequest->person_in_charge,
+            'facilities_materials' => $activityRequest->facilities_materials,
+            'estimated_budget' => $activityRequest->estimated_budget,
+            'source_of_funds' => $activityRequest->source_of_funds,
+        ];
+        $programFlows = $activityRequest->programFlows->map(fn ($flow) => [
+            'time' => $flow->time,
+            'flow' => $flow->flow,
+            'person_in_charge' => $flow->person_in_charge,
+        ])->all();
+        $editingActivityRequest = $activityRequest;
+        $fromPlannedActivity = false;
+        $gpoaActivity = $activityRequest->gpoaActivity;
+
+        return view('users.create-request', compact(
+            'availableGpoas',
+            'gpoa',
+            'selectedGpoaId',
+            'selectedActivityId',
+            'activityLimits',
+            'categoryCounts',
+            'usedCount',
+            'limitCount',
+            'atCap',
+            'activityLimitTemplate',
+            'narrativePendingRequests',
+            'prefill',
+            'programFlows',
+            'editingActivityRequest',
+            'fromPlannedActivity',
+            'gpoaActivity'
+        ));
+    }
+
+    public function update(
+        Request $request,
+        ActivityRequest $activityRequest,
+        VenueAvailabilityService $venueAvailability,
+        OrganizationAccessService $organizationAccess,
+        ActivityRequestWorkflowService $workflow
+    ) {
+        $this->authorize('revise', $activityRequest);
+        $validated = $this->validatedActivityRequest($request, $activityRequest);
+        abort_unless((int) $validated['gpoa_id'] === (int) $activityRequest->gpoa_id, 403);
+        $gpoa = $organizationAccess->gpoasFor($request->user())
+            ->whereKey($activityRequest->gpoa_id)
+            ->firstOrFail();
+        if ($gpoa->status !== 'approved') {
+            throw ValidationException::withMessages([
+                'gpoa_id' => 'Activity requests can only be submitted under an approved GPOA.',
+            ]);
+        }
+        $linkedActivity = $gpoa->activities()
+            ->whereKey($activityRequest->gpoa_activity_id)
+            ->firstOrFail();
+        DB::transaction(function () use ($venueAvailability, $validated, $activityRequest, $linkedActivity, $workflow, $request, $gpoa): void {
+            $this->enforceCategoryLimit($validated, $gpoa, $activityRequest->id);
+            $venue = $venueAvailability->resolveVenue($validated['venue']);
+            $validated['venue_id'] = $venue->id;
+            Venue::query()->whereKey($venue->id)->lockForUpdate()->firstOrFail();
+            $this->assertNoVenueConflict($venueAvailability, $validated, $activityRequest->id);
+            $this->assertNoDuplicateActivityRequest($validated, (int) $activityRequest->gpoa_id, $activityRequest->id);
+
+            $activityRequest->update([
+                'gpoa_activity_id' => $linkedActivity->id,
+                'venue_id' => $venue->id,
+                'title' => $validated['title'],
+                'date' => $validated['date'],
+                'end_date' => $validated['end_date'] ?? null,
+                'start_time' => $validated['start_time'] ?? null,
+                'end_time' => $validated['end_time'] ?? null,
+                'venue' => $validated['venue'],
+                'category' => $validated['category'],
+                'sdgs' => $validated['sdgs'],
+                'objectives' => $validated['objectives'],
+                'expected_outcome' => $validated['expected_outcome'],
+                'plan_key_strategy' => $validated['plan_key_strategy'],
+                'target_participants' => $validated['target_participants'],
+                'person_in_charge' => $validated['person_in_charge'],
+                'facilities_materials' => $validated['facilities_materials'],
+                'estimated_budget' => $validated['estimated_budget'],
+                'source_of_funds' => $validated['source_of_funds'],
+            ]);
+            $activityRequest->replaceProgramFlows($validated['program_flows'] ?? []);
+            $this->updatePlannedActivity($linkedActivity, $validated, $activityRequest->id);
+            $workflow->submit($activityRequest, $request->user(), resubmission: true);
+        });
+
+        return redirect()->route('activity-requests.show', $activityRequest)
+            ->with('success', 'Activity request resubmitted for review.');
+    }
+
+    public function store(
+        Request $request,
+        VenueAvailabilityService $venueAvailability,
+        ActivityRequestEligibility $eligibility,
+        OrganizationAccessService $organizationAccess,
+        ActivityRequestWorkflowService $workflow
+    ) {
+        $user = $request->user();
+        abort_unless($user->isSecretary(), 403);
         $term = $user->term ?? '1st Term';
         $schoolYear = $user->school_year ?? (date('Y') . '-' . (date('Y') + 1));
         $narrativePendingRequests = $eligibility->pendingNarratives($user, $term, $schoolYear);
@@ -376,6 +582,77 @@ class ActivityRequestController extends Controller
             return redirect()->route('activity-monitor.index')->with('error', $this->narrativePendingMessage($narrativePendingRequests));
         }
 
+        $validated = $this->validatedActivityRequest($request);
+        $gpoa = $organizationAccess->gpoasFor($user)
+            ->whereKey($validated['gpoa_id'])
+            ->firstOrFail();
+        if ($gpoa->status !== 'approved') {
+            throw ValidationException::withMessages([
+                'gpoa_id' => 'Activity requests can only be submitted under an approved GPOA.',
+            ]);
+        }
+        $linkedActivity = $gpoa->activities()->whereKey($validated['gpoa_activity_id'])->firstOrFail();
+        abort_if($linkedActivity->activity_request_id || $linkedActivity->archived_at, 409);
+        $activityRequest = DB::transaction(function () use ($venueAvailability, $validated, $gpoa, $linkedActivity, $workflow, $user): ActivityRequest {
+            $this->enforceCategoryLimit($validated, $gpoa);
+            $venue = $venueAvailability->resolveVenue($validated['venue']);
+            $validated['venue_id'] = $venue->id;
+            Venue::query()->whereKey($venue->id)->lockForUpdate()->firstOrFail();
+            $this->assertNoVenueConflict($venueAvailability, $validated);
+            $this->assertNoDuplicateActivityRequest($validated, (int) $gpoa->id);
+
+            $activityRequest = ActivityRequest::create([
+                'user_id' => $gpoa->user_id,
+                'gpoa_id' => $gpoa->id,
+                'gpoa_activity_id' => $linkedActivity->id,
+                'title' => $validated['title'],
+                'date' => $validated['date'],
+                'end_date' => $validated['end_date'] ?? null,
+                'start_time' => $validated['start_time'] ?? null,
+                'end_time' => $validated['end_time'] ?? null,
+                'venue' => $validated['venue'],
+                'venue_id' => $venue->id,
+                'category' => $validated['category'],
+                'sdgs' => $validated['sdgs'],
+                'objectives' => $validated['objectives'],
+                'expected_outcome' => $validated['expected_outcome'],
+                'plan_key_strategy' => $validated['plan_key_strategy'],
+                'target_participants' => $validated['target_participants'],
+                'person_in_charge' => $validated['person_in_charge'],
+                'facilities_materials' => $validated['facilities_materials'],
+                'estimated_budget' => $validated['estimated_budget'],
+                'source_of_funds' => $validated['source_of_funds'],
+                'preceding_activity' => $linkedActivity->preceding_activity,
+                'participants_count' => $linkedActivity->participants_count,
+            ]);
+
+            $activityRequest->replaceProgramFlows($validated['program_flows'] ?? []);
+            $this->updatePlannedActivity($linkedActivity, $validated, $activityRequest->id);
+            $workflow->submit($activityRequest, $user);
+
+            return $activityRequest;
+        });
+
+        return redirect()->route('activity-requests.show', $activityRequest)
+            ->with('success', 'Activity request submitted for review.');
+    }
+
+    public function cancel(ActivityRequest $activityRequest, ActivityRequestWorkflowService $workflow)
+    {
+        $this->authorize('cancel', $activityRequest);
+        $workflow->cancel($activityRequest, auth()->user());
+
+        activity('activity_requests')
+            ->performedOn($activityRequest)
+            ->causedBy(auth()->user())
+            ->withProperties(['title' => $activityRequest->title])
+            ->log('activity_request.cancelled');
+
+        return redirect()->route('activity-monitor.index')->with('success', 'Activity request cancelled.');
+    }
+
+    private function validatedActivityRequest(Request $request, ?ActivityRequest $existing = null): array
+    {
         $programFlows = collect($request->input('program_flows', []))
             ->filter(fn ($row) => is_array($row) && (
                 filled($row['time'] ?? null)
@@ -386,17 +663,18 @@ class ActivityRequestController extends Controller
             ->all();
         $request->merge(['program_flows' => $programFlows]);
 
-        $validated = $request->validate([
-            'gpoa_id' => [
-                'required',
-                Rule::exists('gpoas', 'id')->where(function ($q) {
-                    $q->where('user_id', auth()->id());
-                }),
-            ],
+        return $request->validate([
+            'gpoa_id' => ['required', 'integer', 'exists:gpoas,id'],
             'gpoa_activity_id' => [
                 'required',
-                Rule::exists('gpoa_activities', 'id')->where(function ($q) use ($request) {
-                    $q->where('gpoa_id', $request->input('gpoa_id'));
+                Rule::exists('gpoa_activities', 'id')->where(function ($query) use ($request, $existing): void {
+                    $query->where('gpoa_id', $request->input('gpoa_id'))
+                        ->where(function ($linked) use ($existing): void {
+                            $linked->whereNull('activity_request_id');
+                            if ($existing) {
+                                $linked->orWhere('activity_request_id', $existing->id);
+                            }
+                        });
                 }),
             ],
             'title' => 'required|string|max:255',
@@ -423,64 +701,76 @@ class ActivityRequestController extends Controller
         ], [
             'date.after_or_equal' => 'Activity date cannot be in the past.',
         ]);
+    }
 
-        $gpoa = Gpoa::findOrFail($validated['gpoa_id']);
-
-        $linkedActivity = GpoaActivity::where('id', $validated['gpoa_activity_id'])
-            ->where('gpoa_id', $gpoa->id)
-            ->first();
-
-        if (!$linkedActivity) {
-            return back()->withErrors(['gpoa_activity_id' => 'The selected planned GPOA activity could not be found.'])->withInput();
-        }
-
+    private function enforceCategoryLimit(array $validated, Gpoa $gpoa, ?int $exceptId = null): void
+    {
         $categoryLimit = $this->categoryRequestLimit($validated['category']);
-        if ($categoryLimit !== null) {
-            $existingCount = ActivityRequest::where('user_id', auth()->id())
-                ->where('gpoa_id', $gpoa->id)
-                ->where('category', $validated['category'])
-                ->whereNotIn('status', [ActivityRequest::STATUS_REJECTED, ActivityRequest::STATUS_CANCELLED, 'archived', 'deleted'])
-                ->count();
-
-            if ($existingCount >= $categoryLimit) {
-                return back()->withErrors(['category' => "You have reached the limit of {$categoryLimit} requests for {$validated['category']} under this GPOA."])->withInput();
-            }
+        if ($categoryLimit === null) {
+            return;
         }
 
-        $existing = ActivityRequest::where('gpoa_id', $gpoa->id)
+        $requests = ActivityRequest::query()
+            ->where('gpoa_id', $gpoa->id)
+            ->where('category', $validated['category'])
+            ->whereNotIn('status', [
+                ActivityRequest::STATUS_REJECTED,
+                ActivityRequest::STATUS_CANCELLED,
+                'archived',
+                'deleted',
+            ]);
+        if ($exceptId !== null) {
+            $requests->whereKeyNot($exceptId);
+        }
+
+        if ($requests->count() >= $categoryLimit) {
+            throw ValidationException::withMessages([
+                'category' => "You have reached the limit of {$categoryLimit} requests for {$validated['category']} under this GPOA.",
+            ]);
+        }
+    }
+
+    private function assertNoDuplicateActivityRequest(array $validated, int $gpoaId, ?int $exceptId = null): void
+    {
+        $requests = ActivityRequest::query()
+            ->where('gpoa_id', $gpoaId)
             ->where('title', $validated['title'])
             ->where('date', $validated['date'])
             ->where('venue', $validated['venue'])
-            ->whereNotIn('status', ['cancelled', 'deleted'])
-            ->exists();
-
-        if ($existing) {
-            return back()->withErrors(['title' => 'An activity request with the same title, date, and venue already exists for this GPOA.'])->withInput();
+            ->whereNotIn('status', [
+                ActivityRequest::STATUS_REJECTED,
+                ActivityRequest::STATUS_CANCELLED,
+                'archived',
+                'deleted',
+            ]);
+        if ($exceptId !== null) {
+            $requests->whereKeyNot($exceptId);
         }
 
-        $venue = $venueAvailability->resolveVenue($validated['venue']);
-        $validated['venue_id'] = $venue->id;
-        $conflict = $venueAvailability->conflictingRequest($validated);
+        if ($requests->exists()) {
+            throw ValidationException::withMessages([
+                'title' => 'An activity request with the same title, date, and venue already exists for this GPOA.',
+            ]);
+        }
+    }
 
+    private function assertNoVenueConflict(
+        VenueAvailabilityService $venueAvailability,
+        array $validated,
+        ?int $exceptId = null
+    ): void {
+        $conflict = $venueAvailability->conflictingRequest($validated, $exceptId);
         if ($conflict) {
-            return back()->withErrors([
+            throw ValidationException::withMessages([
                 'venue' => "Another activity is already scheduled at this venue and time ({$conflict->title}). Choose a different time or venue.",
-            ])->withInput();
+            ]);
         }
+    }
 
-        $activityRequest = ActivityRequest::create([
-            'user_id' => auth()->id(),
-            'gpoa_id' => $gpoa->id,
-            'gpoa_activity_id' => $validated['gpoa_activity_id'] ?? null,
-            'title' => $validated['title'],
-            'date' => $validated['date'],
-            'end_date' => $validated['end_date'] ?? null,
-            'start_time' => $validated['start_time'] ?? null,
-            'end_time' => $validated['end_time'] ?? null,
-            'venue' => $validated['venue'],
-            'venue_id' => $venue->id,
-            'category' => $validated['category'],
-            'sdgs' => $validated['sdgs'],
+    private function updatePlannedActivity(GpoaActivity $linkedActivity, array $validated, int $requestId): void
+    {
+        $linkedActivity->update([
+            'activity_request_id' => $requestId,
             'objectives' => $validated['objectives'],
             'expected_outcome' => $validated['expected_outcome'],
             'plan_key_strategy' => $validated['plan_key_strategy'],
@@ -488,63 +778,7 @@ class ActivityRequestController extends Controller
             'person_in_charge' => $validated['person_in_charge'],
             'facilities_materials' => $validated['facilities_materials'],
             'estimated_budget' => $validated['estimated_budget'],
-            'source_of_funds' => $validated['source_of_funds'],
-            'preceding_activity' => $linkedActivity->preceding_activity,
-            'participants_count' => $linkedActivity->participants_count,
         ]);
-
-        $activityRequest->replaceProgramFlows($validated['program_flows'] ?? []);
-
-        if ($activityRequest->gpoa_activity_id) {
-            $linkedActivity->update([
-                'activity_request_id' => $activityRequest->id,
-                'objectives' => $validated['objectives'],
-                'expected_outcome' => $validated['expected_outcome'],
-                'plan_key_strategy' => $validated['plan_key_strategy'],
-                'target_participants' => $validated['target_participants'],
-                'person_in_charge' => $validated['person_in_charge'],
-                'facilities_materials' => $validated['facilities_materials'],
-                'estimated_budget' => $validated['estimated_budget'],
-            ]);
-        }
-
-        User::where('role', 'admin')->each(function (User $admin) use ($activityRequest) {
-            UserNotification::create([
-                'user_id' => $admin->id,
-                'type' => 'activity_request_submitted',
-                'title' => 'New Activity Request',
-                'message' => "{$activityRequest->title} was submitted by " . auth()->user()->org_name . '.',
-            ]);
-        });
-
-        return redirect()->route('activity-requests.show', $activityRequest)
-            ->with('success', 'Activity request added.');
-    }
-
-    public function cancel(ActivityRequest $activityRequest)
-    {
-        $this->authorize('update', $activityRequest);
-
-        abort_if(
-            $activityRequest->status === ActivityRequest::STATUS_APPROVED
-                || filled($activityRequest->communication_letter)
-                || in_array($activityRequest->status, [ActivityRequest::STATUS_REJECTED, ActivityRequest::STATUS_CANCELLED, 'archived'], true),
-            422,
-            'Only unapproved activity requests without a communication letter can be cancelled.'
-        );
-
-        $activityRequest->update(['status' => ActivityRequest::STATUS_CANCELLED]);
-        $activityRequest->gpoaActivity()
-            ->where('activity_request_id', $activityRequest->id)
-            ->update(['activity_request_id' => null]);
-
-        activity('activity_requests')
-            ->performedOn($activityRequest)
-            ->causedBy(auth()->user())
-            ->withProperties(['title' => $activityRequest->title])
-            ->log('activity_request.cancelled');
-
-        return redirect()->route('activity-monitor.index')->with('success', 'Activity request cancelled.');
     }
 
     private function categoryRequestLimit(string $category): ?int

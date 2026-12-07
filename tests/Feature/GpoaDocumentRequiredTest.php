@@ -9,11 +9,13 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesGpoaReviewAssignments;
 use Tests\TestCase;
 
 class GpoaDocumentRequiredTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesGpoaReviewAssignments;
 
     public function test_gpoa_store_requires_an_approved_document(): void
     {
@@ -58,10 +60,11 @@ class GpoaDocumentRequiredTest extends TestCase
         $this->assertDatabaseCount('gpoas', 0);
     }
 
-    public function test_gpoa_store_creates_an_approved_gpoa(): void
+    public function test_gpoa_store_submits_for_adviser_review_instead_of_auto_approving(): void
     {
         Storage::fake('private');
         $user = User::factory()->create(['role' => 'user', 'org_name' => 'Campus Organization']);
+        $this->assignGpoaReviewers($user);
 
         $response = $this->actingAs($user)->post(route('gpoa.store'), [
             'colleges' => 'CICS',
@@ -76,13 +79,19 @@ class GpoaDocumentRequiredTest extends TestCase
             'verify' => '1',
         ]);
 
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('gpoa.show', Gpoa::query()->first()));
         $this->assertDatabaseHas('gpoas', [
             'user_id' => $user->id,
-            'status' => 'approved',
+            'status' => 'submitted',
         ]);
         $gpoa = Gpoa::where('user_id', $user->id)->firstOrFail();
-        $this->assertNotNull($gpoa->approved_at);
+        $this->assertNull($gpoa->approved_at);
+        $this->assertDatabaseHas('workflow_submissions', [
+            'gpoa_id' => $gpoa->id,
+            'version' => 1,
+            'review_stage' => \App\Models\WorkflowSubmission::STAGE_ADVISER,
+            'status' => \App\Models\WorkflowSubmission::STATUS_SUBMITTED,
+        ]);
         Storage::disk('private')->assertExists($gpoa->document_path);
     }
 
@@ -90,6 +99,7 @@ class GpoaDocumentRequiredTest extends TestCase
     {
         Storage::fake('private');
         $user = User::factory()->create(['role' => 'user', 'org_name' => 'Campus Organization']);
+        $this->assignGpoaReviewers($user);
         $this->app->bind(DocumentValidationService::class, fn () => new class extends DocumentValidationService
         {
             protected function extractWithOcr(string $path, string $mime): ?string
@@ -109,7 +119,7 @@ class GpoaDocumentRequiredTest extends TestCase
                 'approved_confirmation' => '1',
                 'verify' => '1',
             ])
-            ->assertRedirect(route('dashboard', absolute: false))
+            ->assertRedirect(route('gpoa.show', Gpoa::query()->first()))
             ->assertSessionHas('documentValidation.status', 'needs_review');
 
         $gpoa = Gpoa::query()->firstOrFail();
@@ -240,7 +250,7 @@ class GpoaDocumentRequiredTest extends TestCase
         $this->assertSame('Jane Doe', $gpoa->fresh()->prepared_by);
     }
 
-    public function test_admin_can_still_update_a_gpoa(): void
+    public function test_admin_cannot_modify_an_approved_gpoa_version(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'terms_accepted_at' => now()]);
         $owner = User::factory()->create();
@@ -269,7 +279,7 @@ class GpoaDocumentRequiredTest extends TestCase
             'estimated_budget' => 2500,
         ]);
 
-        $this->actingAs($admin)->get(route('gpoa.edit', $gpoa))->assertOk();
+        $this->actingAs($admin)->get(route('gpoa.edit', $gpoa))->assertForbidden();
         $this->put(route('gpoa.update', $gpoa), [
             'colleges' => 'CICS',
             'prepared_by' => 'Admin Updated',
@@ -288,9 +298,9 @@ class GpoaDocumentRequiredTest extends TestCase
                 'person_in_charge' => 'Organization officers',
                 'estimated_budget' => 2500,
             ]],
-        ])->assertRedirect(route('dashboard', absolute: false));
+        ])->assertForbidden();
 
-        $this->assertSame('Admin Updated', $gpoa->fresh()->prepared_by);
+        $this->assertSame('Original Officer', $gpoa->fresh()->prepared_by);
     }
 
     private function completePlannedActivity(): array

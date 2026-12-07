@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\OrganizationAssignment;
+use App\Services\OrganizationAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,7 @@ class OfficerController extends Controller
     {
         $query = User::query()
             ->active()
-            ->where('position', 'Secretary')
+            ->where('role', User::ROLE_SECRETARY)
             ->with('organization');
 
         if (! Auth::user()?->isAdmin()) {
@@ -122,7 +124,7 @@ class OfficerController extends Controller
             if (strcasecmp($validated['position'], 'Secretary') === 0) {
                 User::query()
                     ->where('organization_id', $validated['organization_id'])
-                    ->where('role', 'user')
+                    ->where('role', User::ROLE_SECRETARY)
                     ->where('position', 'Secretary')
                     ->active()
                     ->update([
@@ -136,7 +138,7 @@ class OfficerController extends Controller
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($temporaryPassword),
-                'role' => 'user',
+                'role' => User::ROLE_SECRETARY,
                 'position' => $validated['position'],
                 'term' => $organization->term ?? $validated['term'] ?? null,
                 'school_year' => $organization->school_year ?? $validated['school_year'] ?? null,
@@ -164,6 +166,20 @@ class OfficerController extends Controller
 
     public function archive(Request $request, User $user)
     {
+        $actor = Auth::user();
+        $isAuthorizedOrganizationUser = $actor
+            && $actor->isSecretary()
+            && $user->isSecretary()
+            && $actor->organization_id !== null
+            && (int) $actor->organization_id === (int) $user->organization_id
+            && app(OrganizationAccessService::class)->canAccess($actor, $user->organization_id);
+
+        abort_unless($actor?->isAdmin() || $isAuthorizedOrganizationUser, 403);
+
+        if (! $user->isSecretary()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'archived_reason' => 'nullable|string|max:255',
         ]);
@@ -216,7 +232,7 @@ class OfficerController extends Controller
     {
         $user = Auth::user();
 
-        if (! $user || $user->isAdmin()) {
+        if (! $user || ! $user->isSecretary()) {
             abort(403);
         }
 
@@ -262,7 +278,7 @@ class OfficerController extends Controller
     {
         $user = Auth::user();
 
-        if (! $user || $user->isAdmin()) {
+        if (! $user || ! $user->isSecretary()) {
             abort(403);
         }
 
@@ -307,12 +323,16 @@ class OfficerController extends Controller
     {
         $actor = Auth::user();
         $isAuthorizedOrganizationUser = $actor
-            && $actor->role === 'user'
+            && $actor->isSecretary()
             && $actor->organization_id !== null
-            && $user->role === 'user'
+            && $user->isSecretary()
             && (int) $actor->organization_id === (int) $user->organization_id;
 
-        abort_unless($actor?->isAdmin() || $isAuthorizedOrganizationUser, 403);
+        abort_unless(
+            $actor?->isAdmin()
+                || ($isAuthorizedOrganizationUser && app(OrganizationAccessService::class)->canAccess($actor, $user->organization_id)),
+            403
+        );
 
         $currentPeriod = $user->currentPeriod();
         $user->update([
@@ -331,6 +351,7 @@ class OfficerController extends Controller
         $query = User::query()->with('organization');
 
         if (! Auth::user()?->isAdmin()) {
+            abort_unless(Auth::user()?->isSecretary(), 403);
             $query->where('organization_id', Auth::user()->organization_id ?? 0);
         }
 

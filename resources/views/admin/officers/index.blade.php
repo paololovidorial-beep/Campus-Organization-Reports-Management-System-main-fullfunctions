@@ -3,6 +3,7 @@
         $activeTab = $tab ?? 'current';
         $queryParams = request()->query();
         $isAdminView = (bool) ($isAdminView ?? request()->routeIs('admin.*'));
+        $canManageMembers = (bool) ($canManageMembers ?? ! $isAdminView);
         $tabRouteNames = [
             'current' => $isAdminView ? 'admin.officers.index' : 'organization.officers.index',
             'previous' => $isAdminView ? 'admin.officers.history' : 'organization.officers.history',
@@ -99,7 +100,7 @@
                         <h3 class="text-lg font-semibold text-slate-900">Org Chart Members</h3>
                         <p class="text-sm text-slate-500">Roster entries maintained by the organization secretary.</p>
                     </div>
-                    @if(! $isAdminView)
+                    @if($canManageMembers)
                         <button type="button" x-data="{}" @click="$dispatch('open-member-modal')" class="rounded-2xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Add Member</button>
                     @endif
                 </div>
@@ -139,7 +140,7 @@
                                 @endif
                             </div>
 
-                            @if(! $isAdminView)
+                            @if($canManageMembers)
                                 <div class="mt-4 flex gap-2">
                                     <button type="button" x-data="{}" @click="$dispatch('open-edit-member', {{ json_encode($member->toArray()) }})" class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
                                     <form method="POST" action="{{ route('organization.members.destroy', $member) }}" class="flex-1" data-confirm data-confirm-title="Remove organization member?" data-confirm-message="Remove {{ $member->name }} from the org chart?" data-confirm-label="Remove member" data-confirm-variant="danger">
@@ -158,6 +159,7 @@
                 </div>
             </div>
 
+            @if($canManageMembers)
             <div x-data="{ openMemberModal: false, editMemberId: null, form: { name: '', position: '', year_level: '', facebook_url: '' } }" x-on:open-member-modal.window="openMemberModal = true; editMemberId = null; form = { name: '', position: '', year_level: '', facebook_url: '' };" x-on:open-edit-member.window="openMemberModal = true; editMemberId = $event.detail.id ?? null; form = { name: $event.detail.name ?? '', position: $event.detail.position ?? '', year_level: $event.detail.year_level ?? '', facebook_url: $event.detail.facebook_url ?? '' };" class="relative">
                 <div x-show="openMemberModal" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;">
                     <div class="absolute inset-0 bg-slate-900/40" @click="openMemberModal = false"></div>
@@ -205,6 +207,7 @@
                     </div>
                 </div>
             </div>
+            @endif
         @elseif($activeTab === 'current')
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                 @forelse($officers as $officer)

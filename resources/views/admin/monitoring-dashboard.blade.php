@@ -123,6 +123,26 @@
             @endforeach
         </section>
 
+        <section class="admin-panel rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="OSDW approval queues">
+            <div class="mb-3">
+                <h2 class="font-semibold text-slate-900">Items awaiting OSDW review</h2>
+                <p class="mt-0.5 text-xs text-slate-600">Current submissions at the final approval stage.</p>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                @foreach([
+                    ['GPOA submissions', $reviewCounts['gpoas'], route('gpoa.review.index')],
+                    ['Activity requests', $reviewCounts['activity_requests'], route('activity-requests.review.index')],
+                    ['Accomplishment reports', $reviewCounts['activity_reports'], route('activity-reports.review.index')],
+                    ['Accreditation submissions', $reviewCounts['accreditation'], route('accreditation.review.index')],
+                ] as [$label, $count, $url])
+                    <a href="{{ $url }}" class="flex min-h-24 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 transition hover:border-orange-300 hover:bg-orange-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
+                        <span class="text-sm font-medium text-slate-800">{{ $label }}</span>
+                        <span class="text-2xl font-semibold tabular-nums text-slate-900">{{ $count }}</span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+
         <section class="admin-panel overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Monitoring alerts">
             <div class="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
                 <div><h2 class="font-semibold text-slate-900">Monitoring alerts</h2><p class="mt-0.5 text-xs text-slate-600">Items that may need OSDW follow-up</p></div>

@@ -33,15 +33,15 @@
                         @error('type')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
-                        <label for="college" class="block text-sm font-semibold text-slate-700 mb-2">College / Unit <span class="text-rose-500">*</span></label>
-                        <select id="college" name="college" required
+                        <label for="college_id" class="block text-sm font-semibold text-slate-700 mb-2">College / Unit <span class="text-rose-500">*</span></label>
+                        <select id="college_id" name="college_id" required
                                 class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100">
                             <option value="">Select college</option>
-                            @foreach(['CTED','CCJE','CHM','CFAS','CBEA','CIT','CICS','University-Wide'] as $c)
-                            <option value="{{ $c }}" {{ old('college',$organization->college)==$c?'selected':'' }}>{{ $c }}</option>
+                            @foreach($colleges as $college)
+                            <option value="{{ $college->id }}" @selected((string) old('college_id', $organization->college_id) === (string) $college->id)>{{ $college->name }}{{ $college->code ? ' ('.$college->code.')' : '' }}</option>
                             @endforeach
                         </select>
-                        @error('college')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        @error('college_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label for="logo" class="block text-sm font-semibold text-slate-700 mb-2">Organization Logo</label>
@@ -93,7 +93,31 @@
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-lg font-semibold text-slate-900 mb-5">Secretary Account</h2>
-                <p class="text-sm text-slate-500">Secretary accounts are managed at the user level. To update the linked user, edit their profile from the Users list.</p>
+                <div class="space-y-4">
+                    <div>
+                        <label for="secretary_user_id" class="block text-sm font-semibold text-slate-700 mb-2">Assigned Secretary *</label>
+                        <select id="secretary_user_id" name="secretary_user_id" required class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                            <option value="">Select a Secretary</option>
+                            @foreach($secretaries as $secretary)
+                                <option value="{{ $secretary->id }}" @selected((string) old('secretary_user_id', $currentSecretaryId) === (string) $secretary->id)>{{ $secretary->name }} — {{ $secretary->email }}</option>
+                            @endforeach
+                        </select>
+                        @error('secretary_user_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="adviser_user_id" class="block text-sm font-semibold text-slate-700 mb-2">Assigned Adviser *</label>
+                        <select id="adviser_user_id" name="adviser_user_id" required class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                            <option value="">Select an Adviser</option>
+                            @foreach($advisers as $adviser)
+                                <option value="{{ $adviser->id }}" @selected((string) old('adviser_user_id', $currentAdviserId) === (string) $adviser->id)>{{ $adviser->name }} — {{ $adviser->email }}</option>
+                            @endforeach
+                        </select>
+                        @error('adviser_user_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    @error('assignment')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                    @error('school_year')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <p class="mt-5 text-sm text-slate-500">Assignment changes are recorded with their school year and remain in the assignment history.</p>
                 <div class="mt-6 space-y-4">
                     @if($organization->members->count())
                         @foreach($organization->members as $member)
@@ -118,5 +142,25 @@
             <a href="{{ route('admin.organizations.index') }}" class="inline-flex items-center justify-center rounded-3xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancel</a>
         </div>
     </form>
+
+    <section class="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 class="text-lg font-semibold text-slate-900">Assignment History</h2>
+        <div class="mt-4 overflow-x-auto">
+            <table class="w-full min-w-[640px] text-left text-sm">
+                <thead class="border-b text-xs uppercase text-slate-500"><tr><th class="py-2 pr-4">Role / College</th><th class="py-2 pr-4">Assigned to</th><th class="py-2 pr-4">School year</th><th class="py-2 pr-4">Period</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach($collegeAssignmentHistory as $assignment)
+                        <tr><td class="py-3 pr-4">College: {{ $assignment->college?->name ?? 'Unknown' }}</td><td class="py-3 pr-4">—</td><td class="py-3 pr-4">{{ $assignment->school_year ?? '—' }}</td><td class="py-3 pr-4">{{ $assignment->started_at?->toDateString() }} – {{ $assignment->ended_at?->toDateString() ?? 'Current' }}</td></tr>
+                    @endforeach
+                    @foreach($organizationAssignmentHistory as $assignment)
+                        <tr><td class="py-3 pr-4">{{ \App\Models\User::ROLE_LABELS[$assignment->role] ?? $assignment->role }}</td><td class="py-3 pr-4">{{ $assignment->assignee_name ?? $assignment->user?->name ?? 'Deleted account' }}</td><td class="py-3 pr-4">{{ $assignment->school_year ?? '—' }}</td><td class="py-3 pr-4">{{ $assignment->started_at?->toDateString() }} – {{ $assignment->ended_at?->toDateString() ?? 'Current' }}</td></tr>
+                    @endforeach
+                    @if($collegeAssignmentHistory->isEmpty() && $organizationAssignmentHistory->isEmpty())
+                        <tr><td colspan="4" class="py-4 text-slate-500">No assignment history is recorded.</td></tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 </x-app-layout>

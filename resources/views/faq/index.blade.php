@@ -23,7 +23,11 @@
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How do I review a communication letter or narrative report?</summary>
-                        <p class="mt-2 text-sm text-gray-600">In <a class="text-amber-700 hover:underline" href="{{ route('admin.activities') }}">Activity Monitoring</a>, open the narrative report, photos, and attendance sheet as needed, then approve the report or request a revision with feedback.</p>
+                        <p class="mt-2 text-sm text-gray-600">Open the <a class="text-amber-700 hover:underline" href="{{ route('activity-reports.review.index') }}">Accomplishment Report Review Queue</a>. The assigned Adviser reviews first, followed by the Dean and OSDW Head. Reviewers can inspect the narrative report, photos, and attendance sheet; return the report with feedback; and the OSDW Head records final acceptance or rejection.</p>
+                    </details>
+                    <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
+                        <summary class="cursor-pointer font-semibold text-gray-800">How do I manage accreditation cycles and evaluate organization performance?</summary>
+                        <p class="mt-2 text-sm text-gray-600">Open <a class="text-amber-700 hover:underline" href="{{ route('admin.accreditation.index') }}">Accreditation Setup</a> to configure an academic-year cycle, deadlines, scoring thresholds, and its criteria. Submissions are reviewed by the assigned Adviser, then the college Dean, and finally the OSDW Head. Use <a class="text-amber-700 hover:underline" href="{{ route('admin.accreditation.reports') }}">Accreditation Reports</a> for college and institution-level compliance summaries.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How do I record a monitoring result?</summary>
@@ -42,6 +46,10 @@
                         <p class="mt-2 text-sm text-gray-600">Open <a class="text-amber-700 hover:underline" href="{{ route('admin.summary-report') }}">Activity Overview Report</a> to review cross-organization activity summaries. Filter by term, organization, category, or date range, then export a PDF or spreadsheet.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
+                        <summary class="cursor-pointer font-semibold text-gray-800">How are submission deadline reminders delivered?</summary>
+                        <p class="mt-2 text-sm text-gray-600">The scheduled reminder task creates in-app notifications 7, 3, and 1 day before configured document and accreditation deadlines, and again on the due date. Configure the Laravel scheduler to run every minute so its daily 8:00 AM task can execute.</p>
+                    </details>
+                    <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How do I restore from a backup?</summary>
                         <p class="mt-2 text-sm text-gray-600">Open <a class="text-amber-700 hover:underline" href="{{ route('admin.backups.index') }}">Backup &amp; Restore</a>, choose an existing archive or upload a ZIP, and type RESTORE to confirm. The system creates a pre-restore backup before applying it.</p>
                     </details>
@@ -57,11 +65,11 @@
                 <div class="mt-3 divide-y divide-gray-100">
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How does GPOA monitoring work?</summary>
-                        <p class="mt-2 text-sm text-gray-600">The system tracks every planned activity under your approved GPOA as Activity #1, #2, #3, and so on, ordered by date. Each activity has two requirements: a signed communication letter and a narrative report. The <a class="text-amber-700 hover:underline" href="{{ route('activity-monitor.index') }}">Activity Monitor</a> shows each activity’s status and an overall progress bar.</p>
+                        <p class="mt-2 text-sm text-gray-600">The system tracks every planned activity under your approved GPOA as Activity #1, #2, #3, and so on, ordered by date. Each activity requires a signed communication letter and an accomplishment report. The <a class="text-amber-700 hover:underline" href="{{ route('activity-monitor.index') }}">Activity Monitor</a> shows each activity’s status and an overall progress bar.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">What do Pending, Ongoing and Completed mean?</summary>
-                        <p class="mt-2 text-sm text-gray-600"><strong class="text-amber-700">Pending</strong> means the signed communication letter has not been uploaded, or the activity request was rejected and the letter must be submitted again. <strong class="text-sky-700">Ongoing</strong> means the letter is uploaded but the narrative report is missing or was returned for revision. <strong class="text-green-700">Completed</strong> means both requirements are submitted. The <strong class="text-red-700">Late</strong> flag means: Narrative report missing after the deadline.</p>
+                        <p class="mt-2 text-sm text-gray-600"><strong class="text-amber-700">Pending</strong> means the signed communication letter has not been uploaded, or the activity request was rejected and the letter must be submitted again. <strong class="text-sky-700">Ongoing</strong> means the letter is uploaded but the accomplishment report is missing, under review, or returned for revision. <strong class="text-green-700">Completed</strong> means the report has been accepted by OSDW. The <strong class="text-red-700">Late</strong> flag means the report is missing after its deadline.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How is my overall GPOA progress calculated?</summary>
@@ -73,15 +81,19 @@
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How do I submit the narrative report?</summary>
-                        <p class="mt-2 text-sm text-gray-600">Open the activity and either upload a PDF or write the report in the system to generate a PDF. Supporting photos are optional. If a Needs Revision notice and feedback appear, read the feedback, update the report, and save it again.</p>
+                        <p class="mt-2 text-sm text-gray-600">Open the activity and either upload a PDF or write the report in the system to generate a PDF. You may attach an attendance sheet and up to 10 supporting photos. The Adviser reviews first, then the Dean and OSDW Head. If the report is returned, follow the reviewer feedback and resubmit it; accepted reports are locked.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">What is a GPOA, and how do I submit or update it?</summary>
-                        <p class="mt-2 text-sm text-gray-600">A General Plan of Action (GPOA) records your organization’s planned activities for a term and school year. After submission, a GPOA is locked. Finish all activities in the previous GPOA before submitting another plan. Contact your administrator if you need to request changes.</p>
+                        <p class="mt-2 text-sm text-gray-600">A General Plan of Action (GPOA) records your organization’s planned activities for a term and school year. Save incomplete work as a draft, then submit it when complete. The Adviser reviews first, followed by the Dean and the OSDW Head. If it is returned, use the reviewer’s remarks to revise and resubmit; each submitted version and review decision remains in the history. An approved GPOA is locked.</p>
+                    </details>
+                    <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
+                        <summary class="cursor-pointer font-semibold text-gray-800">How do I submit annual accreditation evidence?</summary>
+                        <p class="mt-2 text-sm text-gray-600">When OSDW opens an accreditation cycle, go to <a class="text-amber-700 hover:underline" href="{{ route('accreditation.index') }}">Accreditation</a>, choose your organization, and save evidence for each listed requirement. Required items need a supporting file before submission. Track Adviser, Dean, and OSDW review status, feedback, scores, and version history from the submission record.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">How do I submit an Activity Request?</summary>
-                        <p class="mt-2 text-sm text-gray-600">Open <a class="text-amber-700 hover:underline" href="{{ route('activity-requests.create') }}">Request Activity</a>, choose a planned activity in your GPOA, and enter its details, date, times, venue, and required planning information. Upload the communication letter separately from the activity details.</p>
+                        <p class="mt-2 text-sm text-gray-600">After your GPOA is approved, open <a class="text-amber-700 hover:underline" href="{{ route('activity-requests.create') }}">Request Activity</a>, choose a planned activity, and enter its details, schedule, venue, and required planning information. The Adviser reviews first, followed by the Dean and the OSDW Head. Track the review status and remarks from the request details. Upload the signed communication letter separately from the activity details.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">What is Program Flow, and does it use a time picker?</summary>
@@ -96,6 +108,16 @@
                         <p class="mt-2 text-sm text-gray-600">Open the <a class="text-amber-700 hover:underline" href="{{ route('activities.calendar') }}">Activity Calendar</a> to view your organization’s activities by month and optionally filter by venue. Calendar events show their current monitoring status.</p>
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
+                        <summary class="cursor-pointer font-semibold text-gray-800">How do I receive submission deadline reminders?</summary>
+                        <p class="mt-2 text-sm text-gray-600">Configured document and accreditation deadlines generate in-app reminders 7, 3, and 1 day before they are due, and on the due date. Open Notifications from the application navigation to review them.</p>
+                    </details>
+                    @if(auth()->user()->isDean())
+                        <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
+                            <summary class="cursor-pointer font-semibold text-gray-800">How do I export an activity report for my college?</summary>
+                            <p class="mt-2 text-sm text-gray-600">Open the <a class="text-amber-700 hover:underline" href="{{ route('reports.college-summary') }}">College Activity Report</a> to filter activity progress by academic year, term, category, status, or date range. Download the report as CSV; it only includes organizations in your assigned college scope.</p>
+                        </details>
+                    @endif
+                    <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">Can I submit a Summary Report?</summary>
                         <p class="mt-2 text-sm text-gray-600">There is no user Summary Report page in the current system. The Activity Overview Report is an admin report; use Activity Monitor to check your own planned-activity progress.</p>
                     </details>
@@ -105,7 +127,7 @@
                     </details>
                     <details class="py-3" x-show="!query || $el.querySelector('summary').textContent.toLowerCase().includes(query.toLowerCase())">
                         <summary class="cursor-pointer font-semibold text-gray-800">What should I do if my GPOA or Activity Request is rejected?</summary>
-                        <p class="mt-2 text-sm text-gray-600">Read the rejection reason shown in the GPOA or request details and contact your adviser or the reviewing campus office if you need clarification. For an activity request, upload a corrected signed letter or resubmit the narrative report as needed.</p>
+                        <p class="mt-2 text-sm text-gray-600">Read the reviewer remarks in the submission history. If an Activity Request is returned, revise and resubmit it from the request details. A final rejection cannot be resubmitted; contact the reviewing campus office for guidance.</p>
                     </details>
                 </div>
             </section>

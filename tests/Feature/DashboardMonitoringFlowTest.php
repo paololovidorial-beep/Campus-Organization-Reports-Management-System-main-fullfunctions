@@ -59,7 +59,7 @@ class DashboardMonitoringFlowTest extends TestCase
         $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response->assertOk();
-        $response->assertSee('GPOA submitted');
+        $response->assertSee('Pending');
         $response->assertSee('Monitoring Progress');
         $response->assertSee('Ongoing');
         $response->assertSee('Open Activity Monitor');

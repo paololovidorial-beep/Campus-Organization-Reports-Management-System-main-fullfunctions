@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityReport;
 use App\Models\ActivityRequest;
+use App\Models\AccreditationSubmission;
 use App\Models\BackupSetting;
 use App\Models\DocumentDeadline;
 use App\Models\Gpoa;
 use App\Models\GpoaActivity;
 use App\Models\MonitoringResult;
 use App\Models\Organization;
+use App\Models\WorkflowSubmission;
 use App\Exports\ActivityMonitoringExport;
 use App\Services\BackupService;
 use Illuminate\Http\Request;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Services\AdminActivityMonitoringService;
 use App\Services\OutstandingActivityReportService;
+use App\Services\ActivityReportWorkflowService;
 use App\Services\StoredFileMetadata;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -164,12 +167,47 @@ class AdminController extends Controller
             'Overdue Activities' => $alerts['late'],
         ]);
 
+        $organizationIds = $organizations->modelKeys();
+        $reviewableStatuses = [
+            WorkflowSubmission::STATUS_SUBMITTED,
+            WorkflowSubmission::STATUS_UNDER_REVIEW,
+        ];
+        $reviewCounts = [
+            'gpoas' => Gpoa::query()
+                ->whereHas('user', fn ($query) => $query->whereIn('organization_id', $organizationIds))
+                ->whereHas('currentWorkflowSubmission', fn ($query) => $query
+                    ->where('review_stage', WorkflowSubmission::STAGE_OSDW_HEAD)
+                    ->whereIn('status', $reviewableStatuses))
+                ->count(),
+            'activity_requests' => ActivityRequest::query()
+                ->whereHas('user', fn ($query) => $query->whereHas('organization', fn ($organizations) => $organizations->whereIn('id', $organizationIds)))
+                ->whereHas('currentWorkflowSubmission', fn ($query) => $query
+                    ->where('review_stage', WorkflowSubmission::STAGE_OSDW_HEAD)
+                    ->whereIn('status', $reviewableStatuses))
+                ->count(),
+            'activity_reports' => ActivityReport::query()
+                ->whereHas('activityRequest.user', fn ($query) => $query->whereHas('organization', fn ($organizations) => $organizations->whereIn('id', $organizationIds)))
+                ->whereHas('currentWorkflowSubmission', fn ($query) => $query
+                    ->where('review_stage', WorkflowSubmission::STAGE_OSDW_HEAD)
+                    ->whereIn('status', $reviewableStatuses))
+                ->count(),
+            'accreditation' => AccreditationSubmission::query()
+                ->whereIn('organization_id', $organizationIds)
+                ->where('is_current', true)
+                ->where('review_stage', AccreditationSubmission::STAGE_OSDW_HEAD)
+                ->whereIn('status', [
+                    AccreditationSubmission::STATUS_SUBMITTED,
+                    AccreditationSubmission::STATUS_UNDER_REVIEW,
+                ])
+                ->count(),
+        ];
+
         $backupSetting = BackupSetting::query()->firstOrCreate([], ['frequency' => 'manual', 'retention_count' => 5]);
         $backupWarning = $backupService->isBackupDue($backupSetting);
         $schedulerLastRunAt = Cache::get('scheduler_last_run_at');
         $nextDueAt = $backupService->nextBackupDueAt($backupSetting);
 
-    return view('admin.monitoring-dashboard', compact('stats', 'alerts', 'recentActivities', 'dashboardData', 'organizationProgress', 'organizationProgressRows', 'organizationOptions', 'termOptions', 'schoolYearOptions', 'collegeOptions', 'classificationOptions', 'monitoringAssessments', 'filters', 'deadlines', 'backupWarning', 'nextDueAt', 'schedulerLastRunAt', 'outstandingReportCount'));
+    return view('admin.monitoring-dashboard', compact('stats', 'alerts', 'recentActivities', 'dashboardData', 'organizationProgress', 'organizationProgressRows', 'organizationOptions', 'termOptions', 'schoolYearOptions', 'collegeOptions', 'classificationOptions', 'monitoringAssessments', 'filters', 'deadlines', 'backupWarning', 'nextDueAt', 'schedulerLastRunAt', 'outstandingReportCount', 'reviewCounts'));
     }
 
     public function outstandingReports(Request $request, OutstandingActivityReportService $reportService)
@@ -300,11 +338,21 @@ class AdminController extends Controller
             'gpoaActivity.monitoringResult.admin',
             'report.photos',
             'report.reviewer',
+            'report.currentWorkflowSubmission',
+            'report.workflowSubmissions.reviewer',
+            'report.workflowSubmissions.events.user',
             'monitoringResult.admin',
             'programFlows',
+            'workflowSubmissions.reviewer',
+            'workflowSubmissions.events.user',
         ]);
 
         $monitoringResult = $activityRequest->monitoringResult ?? $activityRequest->gpoaActivity?->monitoringResult;
+        $canReview = auth()->user()->can('review', $activityRequest);
+        $canReviewReport = $activityRequest->report !== null
+            && auth()->user()->can('review', $activityRequest->report);
+        $canEdit = auth()->user()->can('revise', $activityRequest);
+        $canCancel = auth()->user()->can('cancel', $activityRequest);
         $requestedBack = (string) $request->query('back', '');
         $backPath = parse_url($requestedBack, PHP_URL_PATH);
         $activitiesPath = parse_url(route('admin.activities'), PHP_URL_PATH);
@@ -314,7 +362,15 @@ class AdminController extends Controller
         }
         $backUrl = route('admin.activities', $backQuery);
 
-        return view('admin.activity-request-show', compact('activityRequest', 'monitoringResult', 'backUrl'));
+        return view('admin.activity-request-show', compact(
+            'activityRequest',
+            'monitoringResult',
+            'backUrl',
+            'canReview',
+            'canReviewReport',
+            'canEdit',
+            'canCancel'
+        ));
     }
 
     public function recordMonitoring(Request $request, $id)
@@ -378,9 +434,15 @@ class AdminController extends Controller
         return back()->with('success', 'Activity restored.');
     }
 
-    public function approveReport(ActivityReport $activityReport)
+    public function approveReport(ActivityReport $activityReport, ActivityReportWorkflowService $workflow)
     {
         $this->authorize('review', $activityReport);
+
+        if ($activityReport->currentWorkflowSubmission) {
+            $workflow->review($activityReport, auth()->user(), 'approve', null);
+
+            return redirect()->back()->with('success', 'Activity report approved.');
+        }
 
         if ($activityReport->activityRequest?->validation_status === 'invalid') {
             return redirect()->back()->with('error', 'This activity cannot be approved because its communication letter failed document validation.');
@@ -404,7 +466,11 @@ class AdminController extends Controller
         return redirect()->back()->with('success', 'Activity report approved.');
     }
 
-    public function requestReportRevision(Request $request, ActivityReport $activityReport)
+    public function requestReportRevision(
+        Request $request,
+        ActivityReport $activityReport,
+        ActivityReportWorkflowService $workflow
+    )
     {
         $this->authorize('review', $activityReport);
         $validated = $request->validate([
@@ -412,6 +478,12 @@ class AdminController extends Controller
         ], [
             'feedback.min' => 'Please explain what needs to be revised (at least 10 characters).',
         ]);
+
+        if ($activityReport->currentWorkflowSubmission) {
+            $workflow->review($activityReport, auth()->user(), 'return', $validated['feedback']);
+
+            return redirect()->back()->with('success', 'Revision requested for the activity report.');
+        }
 
         $activityReport->update([
             'status' => 'needs_revision',
@@ -436,7 +508,7 @@ class AdminController extends Controller
 
     public function viewReportEvidence(ActivityReport $activityReport, string $evidence)
     {
-        $this->authorize('review', $activityReport);
+        $this->authorize('view', $activityReport);
 
         $filePath = match ($evidence) {
             'narrative' => $activityReport->narrative_report,

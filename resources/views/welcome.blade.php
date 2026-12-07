@@ -244,8 +244,8 @@
                 </article>
                 <article class="workflow-step">
                     <span class="workflow-number">06</span>
-                    <h3>OSDW Monitoring and Assessment</h3>
-                    <p>OSDW reviews narrative reports, requests revisions when necessary, and records activity compliance results.</p>
+                    <h3>Staged Review and Assessment</h3>
+                    <p>The Adviser and Dean review accomplishment reports before OSDW makes the final decision. Organizations can track feedback, revise reports, and submit attendance sheets and photos securely.</p>
                 </article>
             </div>
         </div>
@@ -432,6 +432,7 @@
                             <li><strong>Narrative Reports:</strong> Submit reports, supporting photographs, and optional attendance sheets.</li>
                             <li><strong>Monitoring:</strong> Track activity implementation, document status, and report progress.</li>
                             <li><strong>OSDW Assessment:</strong> Review reports, request revisions when necessary, and record compliance results.</li>
+                            <li><strong>Accreditation:</strong> Submit annual requirement evidence, follow staged reviews, and view final organization performance results.</li>
                             <li><strong>Organized Records:</strong> Access documents through the application's authorized features.</li>
                         </ul>
                     </div>

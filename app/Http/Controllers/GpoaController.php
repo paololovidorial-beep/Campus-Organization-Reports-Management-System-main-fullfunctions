@@ -6,10 +6,13 @@ use App\Models\Gpoa;
 use App\Models\GpoaActivity;
 use App\Models\ActivityRequest;
 use App\Models\User;
-use App\Models\UserNotification;
+use App\Models\WorkflowEvent;
+use App\Models\OrganizationWorkflow;
 use App\Rules\ValidateDocumentContent;
 use App\Services\GpoaImportParser;
 use App\Services\DocumentValidationService;
+use App\Services\GpoaWorkflowService;
+use App\Services\OrganizationAccessService;
 use App\Services\StoredFileMetadata;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -23,10 +26,12 @@ use Throwable;
 
 class GpoaController extends Controller
 {
-    public function index()
+    public function index(OrganizationAccessService $organizationAccess)
     {
         $user = auth()->user();
-        $gpoas = Gpoa::where('user_id', auth()->id())
+        $scopedGpoas = $organizationAccess->gpoasFor($user);
+        $gpoas = (clone $scopedGpoas)
+            ->with('currentWorkflowSubmission')
             ->withCount('activities')
             ->latest()
             ->paginate(10);
@@ -39,7 +44,7 @@ class GpoaController extends Controller
         ];
 
         $activities = GpoaActivity::query()
-            ->whereHas('gpoa', fn ($query) => $query->where('user_id', auth()->id()))
+            ->whereIn('gpoa_id', (clone $scopedGpoas)->select('id'))
             ->withMonitoringData()
             ->get();
 
@@ -53,9 +58,9 @@ class GpoaController extends Controller
 
         $submissionStatus = $user->gpoaSubmissionStatus();
         $duplicateCurrentGpoa = $user->term && $user->school_year
-            ? $user->gpoas()->where('term', $user->term)->where('school_year', $user->school_year)->exists()
+            ? $this->secretaryGpoas($user)->where('term', $user->term)->where('school_year', $user->school_year)->exists()
             : false;
-        $canSubmitGpoa = $user->isAdmin() || ($submissionStatus['allowed'] && ! $duplicateCurrentGpoa);
+        $canSubmitGpoa = $user->isSecretary() && $submissionStatus['allowed'] && ! $duplicateCurrentGpoa;
         $submissionBlockMessage = $this->submissionBlockMessage($user, $submissionStatus);
 
         return view('gpoa.index', compact('gpoas', 'monitoringCounts', 'completionPercent', 'canSubmitGpoa', 'submissionBlockMessage'));
@@ -64,6 +69,7 @@ class GpoaController extends Controller
     public function create()
     {
         $user = auth()->user();
+        abort_unless($user->isAdmin() || $user->isSecretary(), 403);
         $blockMessage = $this->submissionBlockMessage($user);
         if ($blockMessage && ! $user->isAdmin()) {
             return redirect()->route('gpoa.index')->with('error', $blockMessage);
@@ -77,6 +83,7 @@ class GpoaController extends Controller
     public function importPreview(Request $request, GpoaImportParser $parser)
     {
         $user = $request->user();
+        abort_unless($user->isAdmin() || $user->isSecretary(), 403);
         $blockMessage = $this->submissionBlockMessage($user);
         if ($blockMessage && ! $user->isAdmin()) {
             return redirect()->route('gpoa.index')->with('error', $blockMessage);
@@ -184,14 +191,7 @@ class GpoaController extends Controller
     public function store(Request $request, DocumentValidationService $documentValidation)
     {
         $user = $request->user();
-        if (! $user->isAdmin()) {
-            $submissionStatus = $user->gpoaSubmissionStatus();
-            if (! $submissionStatus['allowed']) {
-                throw ValidationException::withMessages([
-                    'gpoa' => $this->submissionBlockMessage($user, $submissionStatus),
-                ]);
-            }
-        }
+        abort_unless($user->isSecretary(), 403);
 
         foreach (['term', 'school_year'] as $lockedField) {
             if (filled($user->{$lockedField})) {
@@ -199,46 +199,82 @@ class GpoaController extends Controller
             }
         }
 
-        $this->validatePlannedActivityEntries($request);
+        $request->validate(['intent' => 'nullable|string|in:save_draft,submit']);
+        $intent = $request->input('intent', 'submit');
+        $isSubmitting = $intent === 'submit';
+        $term = $request->input('term');
+        $schoolYear = $request->input('school_year');
 
-        $validated = $request->validate([
-            'colleges'            => 'required|string|max:100',
-            'term'                => 'required|string|max:50',
-            'school_year'         => 'required|string|max:20',
-            'prepared_by'         => 'required|string|max:255',
-            'document_path'       => ['required', 'file', 'mimes:pdf', 'max:20480', new ValidateDocumentContent(['pdf'])],
-            'planned_activities'  => 'required|array|min:1|max:' . config('gpoa.max_planned_activities'),
-            'approved_confirmation' => 'required|accepted',
-            'verify'              => 'required|accepted',
-        ], [
+        $existingGpoa = $this->secretaryGpoas($user)->where('term', $term)->where('school_year', $schoolYear)->first();
+        if ($existingGpoa) {
+            if ($existingGpoa->isEditable()) {
+                return redirect()->route('gpoa.edit', $existingGpoa);
+            }
+
+            throw ValidationException::withMessages([
+                'term' => "A GPOA for {$term} / SY {$schoolYear} has already been submitted.",
+            ]);
+        }
+
+        if ($isSubmitting) {
+            $submissionStatus = $user->gpoaSubmissionStatus();
+            if (! $submissionStatus['allowed']) {
+                throw ValidationException::withMessages([
+                    'gpoa' => $this->submissionBlockMessage($user, $submissionStatus),
+                ]);
+            }
+
+            $this->validatePlannedActivityEntries($request);
+        }
+
+        $rules = [
+            'colleges' => [$isSubmitting ? 'required' : 'nullable', 'string', 'max:100'],
+            'term' => ['required', 'string', 'max:50'],
+            'school_year' => ['required', 'string', 'max:20'],
+            'prepared_by' => [$isSubmitting ? 'required' : 'nullable', 'string', 'max:255'],
+            'document_path' => [
+                $isSubmitting ? 'required' : 'nullable',
+                'file', 'mimes:pdf', 'max:20480', new ValidateDocumentContent(['pdf']),
+            ],
+            'planned_activities' => [
+                $isSubmitting ? 'required' : 'nullable',
+                'array',
+                $isSubmitting ? 'min:1' : 'min:0',
+                'max:' . config('gpoa.max_planned_activities'),
+            ],
+            'planned_activities.*' => 'array',
+        ];
+        if ($isSubmitting) {
+            $rules['approved_confirmation'] = 'required|accepted';
+            $rules['verify'] = 'required|accepted';
+        }
+
+        $validated = $request->validate($rules, [
             'planned_activities.max' => 'A GPOA may contain no more than ' . config('gpoa.max_planned_activities') . ' planned activities.',
         ]);
 
-        if (Gpoa::where('user_id', $user->id)
-            ->where('term', $validated['term'])
-            ->where('school_year', $validated['school_year'])
-            ->exists()) {
-            throw ValidationException::withMessages([
-                'term' => "A GPOA for {$validated['term']} / SY {$validated['school_year']} has already been submitted.",
+        $documentPath = null;
+        $documentMetadata = null;
+        $documentValidationResult = null;
+        if ($request->hasFile('document_path')) {
+            $documentValidationResult = $documentValidation->validateUpload($request->file('document_path'), 'gpoa', [
+                'organization_name' => $user->organization?->name ?? $user->org_name,
             ]);
-        }
+            if ($documentValidationResult['status'] === 'invalid') {
+                $documentValidation->logValidation(new Gpoa([
+                    'user_id' => $user->id,
+                    'term' => $term,
+                    'school_year' => $schoolYear,
+                ]), 'gpoa', $documentValidationResult);
 
-        $documentValidationResult = $documentValidation->validateUpload($request->file('document_path'), 'gpoa', [
-            'organization_name' => $user->organization?->name ?? $user->org_name,
-        ]);
-        if ($documentValidationResult['status'] === 'invalid') {
-            $documentValidation->logValidation(new Gpoa([
-                'user_id' => $user->id,
-                'term' => $validated['term'],
-                'school_year' => $validated['school_year'],
-            ]), 'gpoa', $documentValidationResult);
-            throw ValidationException::withMessages([
-                'document_path' => $documentValidationResult['notes'],
-            ]);
-        }
+                throw ValidationException::withMessages([
+                    'document_path' => $documentValidationResult['notes'],
+                ]);
+            }
 
-        $documentPath = $request->file('document_path')->store('uploads/gpoa', 'private');
-        $documentMetadata = StoredFileMetadata::fromUpload($request->file('document_path'));
+            $documentPath = $request->file('document_path')->store('uploads/gpoa', 'private');
+            $documentMetadata = StoredFileMetadata::fromUpload($request->file('document_path'));
+        }
 
         try {
             $gpoa = DB::transaction(function () use ($user, $validated, $documentPath, $documentMetadata, $request, $documentValidationResult): Gpoa {
@@ -246,51 +282,59 @@ class GpoaController extends Controller
                     'user_id'       => $user->id,
                     'term'          => $validated['term'],
                     'school_year'   => $validated['school_year'],
-                    'college'       => $validated['colleges'],
+                    'college'       => $validated['colleges'] ?? null,
                     'document_path' => $documentPath,
-                    'document_size' => $documentMetadata['size'],
-                    'document_mime_type' => $documentMetadata['mime_type'],
-                    'document_sha256' => $documentMetadata['sha256'],
-                    'validation_status' => $documentValidationResult['status'],
-                    'validation_notes' => implode("\n", $documentValidationResult['notes']),
-                    'validated_at' => now(),
-                    'prepared_by'   => $validated['prepared_by'],
-                    'status'        => 'approved',
-                    'approved_at'   => now(),
+                    'document_size' => $documentMetadata['size'] ?? null,
+                    'document_mime_type' => $documentMetadata['mime_type'] ?? null,
+                    'document_sha256' => $documentMetadata['sha256'] ?? null,
+                    'validation_status' => $documentValidationResult['status'] ?? null,
+                    'validation_notes' => $documentValidationResult ? implode("\n", $documentValidationResult['notes']) : null,
+                    'validated_at' => $documentValidationResult ? now() : null,
+                    'prepared_by'   => $validated['prepared_by'] ?? null,
+                    'status'        => 'draft',
                 ]);
 
-                $this->syncPlannedActivities($gpoa, $request->input('planned_activities', []));
+                $this->syncPlannedActivities($gpoa, (array) $request->input('planned_activities', []));
 
                 return $gpoa;
             });
         } catch (UniqueConstraintViolationException) {
-            Storage::disk('private')->delete($documentPath);
+            if ($documentPath) {
+                Storage::disk('private')->delete($documentPath);
+            }
 
             throw ValidationException::withMessages([
-                'term' => "A GPOA for {$validated['term']} / SY {$validated['school_year']} has already been submitted.",
+                'term' => "A GPOA for {$validated['term']} / SY {$validated['school_year']} already exists.",
             ]);
         } catch (Throwable $exception) {
-            Storage::disk('private')->delete($documentPath);
+            if ($documentPath) {
+                Storage::disk('private')->delete($documentPath);
+            }
             Log::error($exception->getMessage(), ['user_id' => $user->id]);
-
             throw $exception;
         }
 
-        $documentValidation->logValidation($gpoa, 'gpoa', $documentValidationResult);
+        if ($documentValidationResult) {
+            $documentValidation->logValidation($gpoa, 'gpoa', $documentValidationResult);
+        }
 
-        User::where('role', 'admin')->each(function (User $admin) use ($gpoa, $user) {
-            UserNotification::create([
-                'user_id' => $admin->id,
-                'type' => 'gpoa_submitted',
-                'title' => 'New GPOA Submission',
-                'message' => ($user->org_name ?? $user->name) . " submitted a GPOA for {$gpoa->term} / SY {$gpoa->school_year}.",
-            ]);
-        });
+        if ($isSubmitting) {
+            $this->authorize('submit', $gpoa);
+            try {
+                app(GpoaWorkflowService::class)->submit($gpoa, $user);
+            } catch (ValidationException $exception) {
+                return redirect()->route('gpoa.edit', $gpoa)
+                    ->withErrors($exception->errors())
+                    ->withInput();
+            }
 
-        return redirect()->route('dashboard')
-            ->with('success', 'GPOA submitted successfully.')
-            ->with('documentValidation', $documentValidationResult)
-            ->with('clearGpoaDraftKey', 'gpoa-draft:'.$user->id.':'.$validated['school_year']);
+            return redirect()->route('gpoa.show', $gpoa)
+                ->with('success', 'GPOA submitted for Adviser review.')
+                ->with('documentValidation', $documentValidationResult)
+                ->with('clearGpoaDraftKey', 'gpoa-draft:'.$user->id.':'.$validated['school_year']);
+        }
+
+        return redirect()->route('gpoa.edit', $gpoa)->with('success', 'GPOA draft saved.');
     }
 
     public function edit(Gpoa $gpoa)
@@ -326,17 +370,39 @@ class GpoaController extends Controller
     {
         $this->authorize('update', $gpoa);
 
-        $this->validatePlannedActivityEntries($request);
+        $request->validate(['intent' => 'nullable|string|in:save_draft,submit']);
+        $intent = $request->input('intent', 'submit');
+        $isSubmitting = $intent === 'submit';
+        if ($isSubmitting) {
+            $this->validatePlannedActivityEntries($request);
+        }
 
-        $validated = $request->validate([
-            'colleges' => 'required|string|max:100',
-            'prepared_by' => 'required|string|max:255',
-            'document_path' => [$gpoa->document_path ? 'nullable' : 'required', 'file', 'mimes:pdf', 'max:20480', new ValidateDocumentContent(['pdf'])],
-            'planned_activities'  => 'required|array|min:1|max:' . config('gpoa.max_planned_activities'),
-        ], [
+        $rules = [
+            'colleges' => [$isSubmitting ? 'required' : 'nullable', 'string', 'max:100'],
+            'prepared_by' => [$isSubmitting ? 'required' : 'nullable', 'string', 'max:255'],
+            'document_path' => [
+                $isSubmitting && ! $gpoa->document_path ? 'required' : 'nullable',
+                'file', 'mimes:pdf', 'max:20480', new ValidateDocumentContent(['pdf']),
+            ],
+            'planned_activities' => [
+                $isSubmitting ? 'required' : 'nullable',
+                'array',
+                $isSubmitting ? 'min:1' : 'min:0',
+                'max:' . config('gpoa.max_planned_activities'),
+            ],
+            'planned_activities.*' => 'array',
+        ];
+        if ($isSubmitting) {
+            $rules['approved_confirmation'] = 'required|accepted';
+            $rules['verify'] = 'required|accepted';
+        }
+
+        $validated = $request->validate($rules, [
             'planned_activities.max' => 'A GPOA may contain no more than ' . config('gpoa.max_planned_activities') . ' planned activities.',
         ]);
 
+        $documentValidationResult = null;
+        $newDocumentPath = null;
         if ($request->hasFile('document_path')) {
             $documentValidationResult = $documentValidation->validateUpload($request->file('document_path'), 'gpoa', [
                 'organization_name' => $gpoa->user?->organization?->name ?? $gpoa->user?->org_name,
@@ -348,35 +414,53 @@ class GpoaController extends Controller
                 ]);
             }
 
-            if ($gpoa->document_path) {
-                Storage::disk('private')->delete($gpoa->document_path);
-                Storage::disk('public')->delete($gpoa->document_path);
-            }
             $documentUpload = $request->file('document_path');
-            $gpoa->document_path = $documentUpload->store('uploads/gpoa', 'private');
+            $newDocumentPath = $documentUpload->store('uploads/gpoa', 'private');
             $documentMetadata = StoredFileMetadata::fromUpload($documentUpload);
-            $gpoa->document_size = $documentMetadata['size'];
-            $gpoa->document_mime_type = $documentMetadata['mime_type'];
-            $gpoa->document_sha256 = $documentMetadata['sha256'];
-            $gpoa->validation_status = $documentValidationResult['status'];
-            $gpoa->validation_notes = implode("\n", $documentValidationResult['notes']);
-            $gpoa->validated_at = now();
+        } else {
+            $documentMetadata = null;
         }
 
-        $gpoa->update([
-            'college' => $validated['colleges'],
-            'prepared_by' => $validated['prepared_by'],
-            'document_path' => $gpoa->document_path,
-        ]);
+        try {
+            DB::transaction(function () use ($gpoa, $validated, $documentMetadata, $documentValidationResult, $newDocumentPath, $request): void {
+                $gpoa->update([
+                    'college' => $validated['colleges'] ?? null,
+                    'prepared_by' => $validated['prepared_by'] ?? null,
+                    'document_path' => $newDocumentPath ?? $gpoa->document_path,
+                    'document_size' => $documentMetadata['size'] ?? $gpoa->document_size,
+                    'document_mime_type' => $documentMetadata['mime_type'] ?? $gpoa->document_mime_type,
+                    'document_sha256' => $documentMetadata['sha256'] ?? $gpoa->document_sha256,
+                    'validation_status' => $documentValidationResult['status'] ?? $gpoa->validation_status,
+                    'validation_notes' => $documentValidationResult
+                        ? implode("\n", $documentValidationResult['notes'])
+                        : $gpoa->validation_notes,
+                    'validated_at' => $documentValidationResult ? now() : $gpoa->validated_at,
+                ]);
 
-        $this->syncPlannedActivities($gpoa, $request->input('planned_activities', []));
+                $this->syncPlannedActivities($gpoa, (array) $request->input('planned_activities', []));
+            });
+        } catch (Throwable $exception) {
+            if ($newDocumentPath) {
+                Storage::disk('private')->delete($newDocumentPath);
+            }
+            throw $exception;
+        }
 
-        if (isset($documentValidationResult)) {
+        if ($documentValidationResult) {
             $documentValidation->logValidation($gpoa, 'gpoa', $documentValidationResult);
         }
 
-        return redirect()->route('dashboard')
-            ->with('success', 'GPOA updated successfully.')
+        if ($isSubmitting) {
+            $this->authorize('submit', $gpoa);
+            app(GpoaWorkflowService::class)->submit($gpoa, $request->user());
+
+            return redirect()->route('gpoa.show', $gpoa)
+                ->with('success', 'GPOA submitted for Adviser review.')
+                ->with('clearGpoaDraftKey', 'gpoa-draft:'.auth()->id().':gpoa:'.$gpoa->id.':'.$gpoa->school_year);
+        }
+
+        return redirect()->route('gpoa.edit', $gpoa)
+            ->with('success', 'GPOA draft saved.')
             ->with('clearGpoaDraftKey', 'gpoa-draft:'.auth()->id().':gpoa:'.$gpoa->id.':'.$gpoa->school_year);
     }
 
@@ -384,9 +468,18 @@ class GpoaController extends Controller
     {
         $this->authorize('view', $gpoa);
 
-        $gpoa->load('activities.activityRequest.report');
+        $gpoa->load(['activities.activityRequest.report', 'currentWorkflowSubmission.workflow']);
+        $versions = $gpoa->workflowSubmissions()
+            ->where('document_type', OrganizationWorkflow::DOC_GPOA)
+            ->orderByDesc('version')
+            ->get();
+        $events = WorkflowEvent::query()
+            ->whereIn('workflow_submission_id', $versions->pluck('id'))
+            ->with('user')
+            ->orderByDesc('created_at')
+            ->get();
 
-        return view('gpoa.show', compact('gpoa'));
+        return view('gpoa.show', compact('gpoa', 'versions', 'events'));
     }
 
     private function submissionBlockMessage(User $user, ?array $submissionStatus = null): ?string
@@ -399,7 +492,7 @@ class GpoaController extends Controller
             return "Finish all activities in {$termAndYear} first. {$submissionStatus['unfinishedCount']} remaining.";
         }
 
-        if ($user->term && $user->school_year && $user->gpoas()
+        if ($user->term && $user->school_year && $this->secretaryGpoas($user)
             ->where('term', $user->term)
             ->where('school_year', $user->school_year)
             ->exists()) {
@@ -407,6 +500,23 @@ class GpoaController extends Controller
         }
 
         return null;
+    }
+
+    private function secretaryGpoas(User $user)
+    {
+        if (! $user->isSecretary()) {
+            return Gpoa::query()->where('user_id', $user->id);
+        }
+
+        $organizationIds = app(OrganizationAccessService::class)->organizationIds($user);
+        $query = Gpoa::query();
+
+        return $query->where(function ($gpoas) use ($user, $organizationIds): void {
+            $gpoas->where('user_id', $user->id);
+            if ($organizationIds !== []) {
+                $gpoas->orWhereHas('user', fn ($owner) => $owner->whereIn('organization_id', $organizationIds));
+            }
+        });
     }
 
     public function document(Gpoa $gpoa)

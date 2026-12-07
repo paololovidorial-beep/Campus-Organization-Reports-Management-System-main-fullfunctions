@@ -38,7 +38,7 @@
                         @endif
                         <div>
                             <p class="break-words font-semibold text-gray-800">{{ $user->name }}</p>
-                            <p class="text-xs text-gray-400">{{ $user->role }}</p>
+                            <p class="text-xs text-gray-400">{{ $user->roleLabel() }}</p>
                         </div>
                     </div>
                 </td>
@@ -99,7 +99,7 @@
                     @endif
                     <div class="min-w-0">
                         <p class="break-words font-semibold text-gray-900">{{ $user->name }}</p>
-                        <p class="text-xs text-gray-500">{{ $user->role }}</p>
+                        <p class="text-xs text-gray-500">{{ $user->roleLabel() }}</p>
                     </div>
                 </div>
                 <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">

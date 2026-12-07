@@ -8,6 +8,12 @@
     @endphp
 
     <main class="mx-auto max-w-6xl space-y-3 p-0 sm:p-4">
+        @if(session('success'))
+            <div role="status" class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div role="alert" class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ session('error') }}</div>
+        @endif
         @if(session('documentValidation'))
             @php($uploadValidation = session('documentValidation'))
             <div role="status" class="rounded-md border px-4 py-3 text-sm {{ $uploadValidation['status'] === 'valid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900' }}">
@@ -15,8 +21,10 @@
                 @if($uploadValidation['notes'])<ul class="mt-1 list-inside list-disc">@foreach($uploadValidation['notes'] as $note)<li>{{ $note }}</li>@endforeach</ul>@endif
             </div>
         @endif
-        @if($errors->has('activity_date'))
-            <div role="alert" class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ $errors->first('activity_date') }}</div>
+        @if($errors->any())
+            <div role="alert" class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
         @endif
         <header class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
@@ -24,10 +32,16 @@
                 <h1 class="truncate text-lg font-bold text-slate-900">{{ $request->title }}</h1>
             </div>
             <div class="flex items-center gap-2">
+                <x-status-pill :status="ucfirst(str_replace('_', ' ', $request->status ?? 'unknown'))" />
                 <a href="{{ route('activity-requests.pdf', $request) }}" data-download-loading class="rounded bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800">Download PDF</a>
                 <a href="{{ route('activity-requests.index') }}" class="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Back to requests</a>
             </div>
         </header>
+
+        @include('users.partials.activity-request-workflow', compact('activityRequest', 'canReview', 'canEdit', 'canCancel'))
+        @if($activityRequest->report)
+            @include('users.partials.activity-report-workflow', ['activityReport' => $activityRequest->report, 'canReviewReport' => $canReviewReport])
+        @endif
 
         <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="flex flex-wrap items-center gap-3">
@@ -164,6 +178,7 @@
                 @else
                     <p class="mb-2 text-xs text-slate-500">No letter uploaded.</p>
                 @endif
+                @if(auth()->user()->isSecretary() && auth()->user()->can('update', $request))
                 <form method="POST" action="{{ route('activity-requests.communication-letter.store', $request) }}" enctype="multipart/form-data" class="mt-3 space-y-2" data-swal-loading data-swal-loading-title="Uploading communication letter" data-swal-loading-message="Your document is being checked and uploaded.">
                     @csrf
                     <input type="file" name="communication_letter" accept=".pdf,application/pdf" required class="block w-full text-xs">
@@ -175,6 +190,7 @@
                     @error('signed_confirmation')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                     <button type="submit" class="rounded bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800">Upload Letter</button>
                 </form>
+                @endif
             </div>
 
             <div class="rounded border border-slate-200 bg-white p-3">

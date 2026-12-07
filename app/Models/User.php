@@ -20,6 +20,25 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable, MustVerifyEmailTrait;
 
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_DEAN = 'dean';
+    public const ROLE_ADVISER = 'organization_adviser';
+    public const ROLE_SECRETARY = 'organization_secretary';
+
+    public const ROLES = [
+        self::ROLE_ADMIN,
+        self::ROLE_DEAN,
+        self::ROLE_ADVISER,
+        self::ROLE_SECRETARY,
+    ];
+
+    public const ROLE_LABELS = [
+        self::ROLE_ADMIN => 'OSDW Head (Admin)',
+        self::ROLE_DEAN => 'Dean',
+        self::ROLE_ADVISER => 'Organization Adviser',
+        self::ROLE_SECRETARY => 'Organization Secretary',
+    ];
+
     public const TERM_ENDED_MESSAGE = "This account is no longer active because its term of service has ended. If you are the outgoing officer, your organization's newly appointed Secretary should have received updated login credentials from OSDW. For assistance or inquiries, please contact us at osdwcsuaparri@gmail.com or send us a message through the CSUAparri-OSDW Facebook page.";
 
     // Sensitive fields such as role, organization_id, officer_status, archived_at,
@@ -108,6 +127,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(OrganizationWorkflow::class);
     }
 
+    public function organizationAssignments()
+    {
+        return $this->hasMany(OrganizationAssignment::class);
+    }
+
+    public function collegeDeanAssignments()
+    {
+        return $this->hasMany(CollegeDeanAssignment::class);
+    }
+
     public function notifications()
     {
         return $this->hasMany(UserNotification::class);
@@ -125,7 +154,32 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isDean(): bool
+    {
+        return $this->role === self::ROLE_DEAN;
+    }
+
+    public function isAdviser(): bool
+    {
+        return $this->role === self::ROLE_ADVISER;
+    }
+
+    public function isSecretary(): bool
+    {
+        return $this->role === self::ROLE_SECRETARY;
+    }
+
+    public function roleLabel(): string
+    {
+        return self::ROLE_LABELS[$this->role] ?? 'Unassigned';
+    }
+
+    public function setRoleAttribute(?string $value): void
+    {
+        $this->attributes['role'] = $value === 'user' ? self::ROLE_SECRETARY : $value;
     }
 
     public function hasVerifiedEmail(): bool
@@ -173,6 +227,12 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected static function booted(): void
     {
+        static::creating(function (User $user): void {
+            if (! filled($user->role)) {
+                $user->role = self::ROLE_SECRETARY;
+            }
+        });
+
         static::saving(function (User $user): void {
             if ($user->isAdmin() && $user->email_verified_at === null) {
                 $user->email_verified_at = now();

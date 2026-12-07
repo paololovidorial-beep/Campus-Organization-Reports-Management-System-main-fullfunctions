@@ -1,23 +1,36 @@
 <x-app-layout>
 <div class="mb-6">
     <a href="{{ route('activity-requests.show', $activityRequest) }}" class="text-sky-600 text-sm hover:underline">← Back to Activity</a>
-    <h2 class="text-2xl font-bold text-gray-800 mt-2">Narrative Report</h2>
-    <p class="text-sm text-gray-500">{{ $activityRequest->title }} — {{ $activityRequest->date->format('M d, Y') }}</p>
-    @error('activity_date')<p class="mt-2 text-sm font-medium text-red-700">{{ $message }}</p>@enderror
+    <h2 class="text-2xl font-bold text-gray-800 mt-2">{{ $existingReport ? 'Revise Accomplishment Report' : 'Submit Accomplishment Report' }}</h2>
+    <p class="mt-1 text-sm text-gray-600">Narrative Report and supporting documentation</p>
+    <p class="text-sm text-gray-500">{{ $activityRequest->title }} — {{ $activityRequest->date?->format('M d, Y') ?? 'Date not set' }}</p>
 </div>
+
+@if($errors->any())
+    <div role="alert" class="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
+
+@if($existingReport?->feedback)
+    <div role="status" class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p class="font-semibold">Reviewer feedback</p>
+        <p class="mt-1 whitespace-pre-wrap">{{ $existingReport->feedback }}</p>
+    </div>
+@endif
 
 @php
     $selectedSource = old('narrative_source', $existingReport?->narrative_source ?? ($existingReport?->narrative_report ? 'uploaded' : 'generated'));
     $hasExistingUpload = $existingReport?->narrative_source === 'uploaded' && filled($existingReport?->narrative_report);
 @endphp
 
-<div class="bg-white rounded-xl shadow-sm border p-4 sm:p-8 max-w-xl">
+<div class="bg-white rounded-xl shadow-sm border p-4 sm:p-8 max-w-2xl">
     <form action="{{ route('activity-reports.store', $activityRequest) }}" method="POST" enctype="multipart/form-data" class="space-y-6" data-has-existing-upload="{{ $hasExistingUpload ? 'true' : 'false' }}" data-loading data-loading-text="Uploading…" data-unsaved-changes data-swal-loading data-swal-loading-title="Submitting narrative report" data-swal-loading-message="Your report and supporting documents are being submitted.">
         @csrf
 
         <div class="bg-gray-50 rounded-lg p-4 text-sm">
             <p><strong>Activity:</strong> {{ $activityRequest->title }}</p>
-            <p><strong>Date:</strong> {{ $activityRequest->date->format('M d, Y') }}</p>
+            <p><strong>Date:</strong> {{ $activityRequest->date?->format('M d, Y') ?? 'Date not set' }}</p>
             <p><strong>Venue:</strong> {{ $activityRequest->venue }} <x-venue-status-badge :venue="$activityRequest->venueRecord" /></p>
         </div>
 
@@ -84,15 +97,30 @@
         <div>
             <label for="attendance_sheet" class="mb-2 block text-sm font-semibold text-gray-700">Attendance sheet (optional)</label>
             @if(filled($existingReport?->attendance_sheet_path))
-                <p class="mb-2 text-xs text-gray-500">An attendance sheet is already on file. Uploading another replaces it.</p>
+                <p class="mb-2 text-xs text-gray-500">Current sheet: <a class="text-sky-700 underline" data-file-viewer data-title="Attendance Sheet" href="{{ route('activity-requests.documents.show', [$activityRequest, 'attendance-sheet']) }}">View attendance sheet</a>. Uploading another replaces the current sheet.</p>
             @endif
             <input id="attendance_sheet" type="file" name="attendance_sheet" accept=".pdf,image/jpeg,image/png,image/webp,image/gif" class="w-full rounded-lg border border-gray-300 px-3 py-2">
             <p class="mt-1 text-xs text-gray-500">PDF or image, up to 10 MB.</p>
             @error('attendance_sheet')<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
         </div>
 
-        <button type="submit" class="min-h-11 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg sm:w-auto">
-            Save Narrative Report
+        <div>
+            <label for="photos" class="mb-2 block text-sm font-semibold text-gray-700">Activity photos (optional)</label>
+            @if($existingReport?->photos->isNotEmpty())
+                <ul class="mb-2 space-y-1 text-xs text-gray-600">
+                    @foreach($existingReport->photos as $index => $photo)
+                        <li><a class="text-sky-700 underline" data-file-viewer data-title="Activity Photo {{ $index + 1 }}" href="{{ route('activity-requests.report-photos.show', [$activityRequest, $photo]) }}">View existing photo {{ $index + 1 }}</a></li>
+                    @endforeach
+                </ul>
+                <p class="mb-2 text-xs text-gray-500">New photos are added to the existing evidence.</p>
+            @endif
+            <input id="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple class="w-full rounded-lg border border-gray-300 px-3 py-2">
+            <p class="mt-1 text-xs text-gray-500">JPG, PNG, or WebP; up to 10 photos, 10 MB each.</p>
+            @error('photos')<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
+        </div>
+
+        <button type="submit" class="min-h-11 w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-8 rounded-lg sm:w-auto">
+            {{ $existingReport ? 'Resubmit for Review' : 'Submit for Adviser Review' }}
         </button>
     </form>
 </div>

@@ -8,17 +8,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use App\Services\OrganizationAccessService;
 
 class OrganizationMemberController extends Controller
 {
-    public function index(): View
+    public function index(OrganizationAccessService $organizationAccess): View
     {
         $this->authorize('viewAny', OrganizationMember::class);
 
         $user = Auth::user();
 
         $members = OrganizationMember::query()
-            ->where('organization_id', $user->organization_id)
+            ->whereIn('organization_id', $organizationAccess->organizationsFor($user)->select('id'))
             ->orderBy('display_order')
             ->orderBy('name')
             ->get();
@@ -33,30 +34,44 @@ class OrganizationMemberController extends Controller
             'selectedSchoolYear' => null,
             'tab' => 'members',
             'isAdminView' => false,
+            'canManageMembers' => $user->isSecretary(),
             'filterRoute' => route('organization.members.index'),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, OrganizationAccessService $organizationAccess): RedirectResponse
     {
         $this->authorize('create', OrganizationMember::class);
 
         $user = Auth::user();
+        abort_unless($user->isAdmin() || $user->isSecretary(), 403);
+        if (! $user->isAdmin()) {
+            $organizationAccess->requireOrganizationAccess($user, $user->organization_id);
+        }
 
-        $blockedFields = ['email', 'password', 'role', 'username', 'student_number', 'officer_status', 'archived_at', 'archived_reason', 'organization_id'];
+        $blockedFields = ['email', 'password', 'role', 'username', 'student_number', 'officer_status', 'archived_at', 'archived_reason'];
         foreach ($blockedFields as $field) {
             if ($request->filled($field)) {
                 abort(422, 'This endpoint only accepts org chart roster data and cannot create login accounts.');
             }
         }
 
-        $validated = $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'position' => ['required', 'string', 'max:255'],
             'year_level' => ['nullable', 'string', 'max:255'],
             'facebook_url' => ['nullable', 'string', 'url:http,https', 'max:255'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+        ];
+        if ($user->isAdmin()) {
+            $rules['organization_id'] = ['required', 'integer', 'exists:organizations,id'];
+        } elseif ($request->filled('organization_id')) {
+            abort(422, 'The organization assignment cannot be changed through this endpoint.');
+        }
+
+        $validated = $request->validate($rules);
+        $organizationId = $user->isAdmin() ? $validated['organization_id'] : $user->organization_id;
+        $organizationAccess->requireOrganizationAccess($user, (int) $organizationId);
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
@@ -64,7 +79,7 @@ class OrganizationMemberController extends Controller
         }
 
         OrganizationMember::create([
-            'organization_id' => $user->organization_id,
+            'organization_id' => $organizationId,
             'name' => $validated['name'],
             'position' => $validated['position'],
             'year_level' => $validated['year_level'] ?? null,

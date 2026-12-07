@@ -30,7 +30,7 @@
                 <th class="p-3 text-left">College</th>
                 <th class="p-3 text-left">Planned Activities</th>
                 <th class="p-3 text-left">Status</th>
-                <th class="p-3 text-left">Approved Document</th>
+                <th class="p-3 text-left">GPOA Document</th>
                 <th class="p-3 text-left">Details</th>
             </tr>
         </thead>
@@ -44,10 +44,10 @@
                 <td class="p-3">{{ $gpoa->term }}<br><span class="text-xs text-gray-500">{{ $gpoa->school_year }}</span></td>
                 <td class="p-3">{{ $gpoa->college ?? '—' }}</td>
                 <td class="p-3">{{ $gpoa->activities_count }}</td>
-                <td class="p-3"><span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">Approved</span></td>
+                <td class="p-3"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ match($gpoa->status) { 'approved' => 'bg-emerald-100 text-emerald-700', 'returned' => 'bg-amber-100 text-amber-800', 'rejected' => 'bg-rose-100 text-rose-700', 'submitted', 'under_review' => 'bg-sky-100 text-sky-700', default => 'bg-slate-100 text-slate-700' } }}">{{ $gpoa->statusLabel() }}</span></td>
                 <td class="p-3">
                     @if($gpoa->document_path)
-                        <a href="{{ route('admin.gpoa.document', $gpoa) }}" data-file-viewer data-title="Approved GPOA Document" class="text-xs font-semibold text-emerald-700 hover:underline">View document</a>
+                        <a href="{{ route('admin.gpoa.document', $gpoa) }}" data-file-viewer data-title="GPOA Document" class="text-xs font-semibold text-emerald-700 hover:underline">View document</a>
                     @else
                         —
                     @endif
