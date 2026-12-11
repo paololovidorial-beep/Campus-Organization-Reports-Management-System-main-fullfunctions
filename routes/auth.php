@@ -64,3 +64,11 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });
+
+Route::get('/account/invitation/{token}', [\App\Http\Controllers\AccountInvitationController::class, 'create'])
+    ->middleware(['signed', 'throttle:20,1'])
+    ->name('account.invitation.activate');
+
+Route::post('/account/invitation/{token}', [\App\Http\Controllers\AccountInvitationController::class, 'store'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('account.invitation.store');

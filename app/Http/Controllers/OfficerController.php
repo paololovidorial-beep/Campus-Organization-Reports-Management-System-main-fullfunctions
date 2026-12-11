@@ -6,6 +6,9 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Models\OrganizationAssignment;
 use App\Services\OrganizationAccessService;
+use App\Services\AccountInvitationService;
+use App\Services\OrganizationAssignmentService;
+use App\Rules\ActiveAcademicYear;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +102,7 @@ class OfficerController extends Controller
         ]);
     }
 
-    public function storeReplacement(Request $request)
+    public function storeReplacement(Request $request, AccountInvitationService $invitationService)
     {
         if (! Auth::user()?->isAdmin()) {
             abort(403);
@@ -110,49 +113,67 @@ class OfficerController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'position' => ['required', 'string', 'max:255'],
             'term' => ['nullable', 'string', 'max:50'],
-            'school_year' => ['nullable', 'string', 'max:20'],
+            'school_year' => ['required', 'string', 'regex:/^\d{4}-\d{4}$/', new ActiveAcademicYear()],
             'organization_id' => ['required', 'exists:organizations,id'],
             'org_name' => ['nullable', 'string', 'max:255'],
             'org_type' => ['nullable', 'string', 'max:100'],
             'college' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $temporaryPassword = Str::random(10);
-        $user = DB::transaction(function () use ($validated, $temporaryPassword): User {
+        $user = DB::transaction(function () use ($validated): User {
             $organization = Organization::findOrFail($validated['organization_id']);
 
             if (strcasecmp($validated['position'], 'Secretary') === 0) {
                 User::query()
-                    ->where('organization_id', $validated['organization_id'])
+                    ->where('organization_id', $organization->id)
                     ->where('role', User::ROLE_SECRETARY)
                     ->where('position', 'Secretary')
                     ->active()
                     ->update([
+                        'account_status' => 'inactive',
                         'officer_status' => 'archived',
                         'archived_at' => now(),
                         'archived_reason' => 'Replaced by new officer: '.$validated['name'],
                     ]);
             }
 
-            return User::create([
+            $user = new User();
+            $user->forceFill([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => Hash::make($temporaryPassword),
+                'email' => strtolower(trim($validated['email'])),
+                'password' => Hash::make(Str::random(64)),
                 'role' => User::ROLE_SECRETARY,
+                'account_status' => 'pending_invitation',
                 'position' => $validated['position'],
                 'term' => $organization->term ?? $validated['term'] ?? null,
-                'school_year' => $organization->school_year ?? $validated['school_year'] ?? null,
-                'organization_id' => $validated['organization_id'],
-                'org_name' => $validated['org_name'] ?? null,
-                'org_type' => $validated['org_type'] ?? null,
-                'college' => $validated['college'] ?? null,
+                'school_year' => $validated['school_year'],
+                'organization_id' => $organization->id,
+                'org_name' => $validated['org_name'] ?? $organization->name,
+                'org_type' => $validated['org_type'] ?? $organization->type,
+                'college' => $validated['college'] ?? $organization->college,
                 'officer_status' => 'active',
             ]);
+            $user->save();
+
+            app(OrganizationAssignmentService::class)->assignOrganizationRole(
+                $organization,
+                $user,
+                OrganizationAssignment::ROLE_SECRETARY,
+                $validated['school_year'],
+                Auth::user()
+            );
+
+            return $user;
         });
 
+        try {
+            $invitationService->issue($user, Auth::user(), 'Organization: '.$user->organization?->name);
+        } catch (\RuntimeException $exception) {
+            return redirect()->route('admin.officers.index')->with('error', $exception->getMessage());
+        }
+
         return redirect()->route('admin.officers.replacement.success')
-            ->with('replacement_name', $user->name)
-            ->with('replacement_password', $temporaryPassword);
+            ->with('replacement_name', $user->name);
     }
 
     public function replacementSuccess(): View
@@ -194,13 +215,15 @@ class OfficerController extends Controller
             ]);
         }
 
-        $user->update([
+        $user->forceFill([
             'officer_status' => 'archived',
+            'account_status' => 'inactive',
             'archived_at' => now(),
             'archived_reason' => $validated['archived_reason'] ?? null,
             'term' => $user->term,
             'school_year' => $user->school_year,
         ]);
+        $user->save();
 
         if (Auth::id() === $user->id) {
             Auth::logout();
@@ -335,13 +358,15 @@ class OfficerController extends Controller
         );
 
         $currentPeriod = $user->currentPeriod();
-        $user->update([
+        $user->forceFill([
             'officer_status' => 'active',
+            'account_status' => 'active',
             'archived_at' => null,
             'archived_reason' => null,
             'term' => $currentPeriod[0] ?? $user->term,
             'school_year' => $currentPeriod[1] ?? $user->school_year,
         ]);
+        $user->save();
 
         return back()->with('success', $user->name . ' was restored to active status.');
     }

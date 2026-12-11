@@ -45,19 +45,6 @@ Route::get('/org-chart', [PublicOrgChartController::class, 'index'])->name('publ
 
 require __DIR__ . '/auth.php';
 
-if (app()->environment('local')) {
-    Route::get('/_preview/identity-confirmation', function () {
-        $user = new User(['name' => 'Alex Rivera', 'email' => 'alex.rivera@example.com']);
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(60),
-            ['id' => 1, 'hash' => sha1($user->email)],
-        );
-
-        return (new ConfirmIdentityMail($user->name, $verificationUrl, 60, asset('images/osdw.logo.jpg')))->render();
-    })->name('mail-preview.identity-confirmation');
-}
-
 Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganizationStorageLimit::class])->group(function () {
 
     Route::get('/terms', [\App\Http\Controllers\TermsController::class, 'show'])->name('terms.accept');
@@ -178,6 +165,12 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
         Route::post('/users', [\App\Http\Controllers\AdminUserController::class, 'store'])->name('users.store');
         Route::get('/users/{user}/edit', [\App\Http\Controllers\AdminUserController::class, 'edit'])->name('users.edit');
         Route::patch('/users/{user}', [\App\Http\Controllers\AdminUserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/resend-invitation', [\App\Http\Controllers\AdminUserController::class, 'resend'])->middleware('throttle:5,1')->name('users.resend-invitation');
+        Route::post('/users/{user}/deactivate', [\App\Http\Controllers\AdminUserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('/users/{user}/reactivate', [\App\Http\Controllers\AdminUserController::class, 'reactivate'])->name('users.reactivate');
+        Route::post('/users/{user}/suspend', [\App\Http\Controllers\AdminUserController::class, 'suspend'])->name('users.suspend');
+        Route::post('/users/{user}/reset-password', [\App\Http\Controllers\AdminUserController::class, 'resetPassword'])->middleware('throttle:5,1')->name('users.reset-password');
+        Route::get('/users/{user}/history', [\App\Http\Controllers\AdminUserController::class, 'history'])->name('users.history');
         Route::delete('/users/{user}', [\App\Http\Controllers\AdminUserController::class, 'destroy'])->name('users.destroy');
 
         Route::get('/officers', [\App\Http\Controllers\OfficerController::class, 'index'])->name('officers.index');
@@ -203,7 +196,11 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
         Route::get('/colleges/create', [\App\Http\Controllers\AdminCollegeController::class, 'create'])->name('colleges.create');
         Route::post('/colleges', [\App\Http\Controllers\AdminCollegeController::class, 'store'])->name('colleges.store');
         Route::get('/colleges/{college}/edit', [\App\Http\Controllers\AdminCollegeController::class, 'edit'])->name('colleges.edit');
-        Route::patch('/colleges/{college}', [\App\Http\Controllers\AdminCollegeController::class, 'update'])->name('colleges.update');
+
+        Route::get('/academic-years', [\App\Http\Controllers\AdminAcademicYearController::class, 'index'])->name('academic-years.index');
+        Route::post('/academic-years', [\App\Http\Controllers\AdminAcademicYearController::class, 'store'])->name('academic-years.store');
+        Route::patch('/academic-years/{academicYear}', [\App\Http\Controllers\AdminAcademicYearController::class, 'update'])->name('academic-years.update');
+        Route::post('/academic-years/{academicYear}/close', [\App\Http\Controllers\AdminAcademicYearController::class, 'close'])->name('academic-years.close');
 
         Route::get('/accreditation', [AccreditationController::class, 'adminIndex'])->name('accreditation.index');
         Route::post('/accreditation/cycles', [AccreditationController::class, 'storeCycle'])->name('accreditation.cycles.store');
@@ -233,5 +230,9 @@ Route::middleware(['auth', 'account.active', \App\Http\Middleware\EnforceOrganiz
 
         Route::post('/organizations/{organization}/deactivate', [OrganizationController::class, 'deactivate'])->name('organizations.deactivate');
         Route::post('/organizations/{organization}/reset-password', [OrganizationController::class, 'resetPassword'])->name('organizations.reset-password');
+
+        Route::get('/assignments', [\App\Http\Controllers\AdminAssignmentController::class, 'index'])->name('assignments.index');
+        Route::post('/assignments/organization', [\App\Http\Controllers\AdminAssignmentController::class, 'storeOrganization'])->name('assignments.organization');
+        Route::post('/assignments/college', [\App\Http\Controllers\AdminAssignmentController::class, 'storeCollege'])->name('assignments.college');
     });
 });

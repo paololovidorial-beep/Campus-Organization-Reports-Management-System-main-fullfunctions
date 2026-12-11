@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\College;
 use App\Models\CollegeDeanAssignment;
 use App\Models\Organization;
@@ -20,6 +21,8 @@ class OrganizationAssignmentService
         string $schoolYear,
         User $actor
     ): OrganizationAssignment {
+        $this->assertActiveAcademicYear($schoolYear);
+
         $expectedUserRole = match ($role) {
             OrganizationAssignment::ROLE_ADVISER => User::ROLE_ADVISER,
             OrganizationAssignment::ROLE_SECRETARY => User::ROLE_SECRETARY,
@@ -101,6 +104,8 @@ class OrganizationAssignmentService
 
     public function assignDean(College $college, User $assignee, string $schoolYear, User $actor): CollegeDeanAssignment
     {
+        $this->assertActiveAcademicYear($schoolYear);
+
         if (! $assignee->isDean() || $assignee->officer_status === 'archived' || $assignee->archived_at !== null) {
             throw ValidationException::withMessages([
                 'dean_user_id' => 'Select an account with the Dean role.',
@@ -154,6 +159,8 @@ class OrganizationAssignmentService
         string $schoolYear,
         User $actor
     ): void {
+        $this->assertActiveAcademicYear($schoolYear);
+
         DB::transaction(function () use ($organization, $college, $schoolYear, $actor): void {
             $organization->newQuery()->whereKey($organization->id)->lockForUpdate()->first();
             $current = $organization->collegeAssignments()
@@ -301,5 +308,20 @@ class OrganizationAssignmentService
             'college' => $organization->college,
             'position' => 'Secretary',
         ])->save();
+    }
+
+    private function assertActiveAcademicYear(string $schoolYear): void
+    {
+        if (! AcademicYear::query()->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages([
+                'school_year' => 'At least one active academic year is required before creating assignments.',
+            ]);
+        }
+
+        if (! AcademicYear::query()->where('name', $schoolYear)->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages([
+                'school_year' => 'The selected academic year is closed or unavailable.',
+            ]);
+        }
     }
 }

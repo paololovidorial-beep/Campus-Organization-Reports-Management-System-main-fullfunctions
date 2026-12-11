@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
 use App\Models\College;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class OrganizationAccountCreationTest extends TestCase
@@ -23,8 +23,6 @@ class OrganizationAccountCreationTest extends TestCase
                 'type' => 'Major Student Organization',
                 'secretary_name' => 'Organization Secretary',
                 'secretary_email' => 'secretary@example.com',
-                'secretary_password' => 'Password123',
-                'secretary_password_confirmation' => 'Password123',
             ])
             ->assertSessionHasErrors(['term', 'school_year', 'college_id', 'adviser_user_id']);
     }
@@ -45,17 +43,16 @@ class OrganizationAccountCreationTest extends TestCase
                 'school_year' => '2026-2028',
                 'secretary_name' => 'Organization Secretary',
                 'secretary_email' => 'secretary@example.com',
-                'secretary_password' => 'Password123',
-                'secretary_password_confirmation' => 'Password123',
             ])
             ->assertSessionHasErrors('school_year');
     }
 
-    public function test_admin_can_create_organization_account_with_standard_password(): void
+    public function test_admin_can_create_organization_account_with_invitation(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $college = College::create(['name' => 'CICS']);
         $adviser = User::factory()->create(['role' => User::ROLE_ADVISER]);
+        AcademicYear::create(['name' => '2025-2026', 'is_active' => true]);
 
         $this->actingAs($admin)
             ->post(route('admin.organizations.store'), [
@@ -69,15 +66,13 @@ class OrganizationAccountCreationTest extends TestCase
                 'school_year' => '2025-2026',
                 'secretary_name' => 'Organization Secretary',
                 'secretary_email' => 'secretary@example.com',
-                'secretary_password' => 'Password123',
-                'secretary_password_confirmation' => 'Password123',
             ])
-            ->assertRedirect(route('admin.organizations.index'))
-            ->assertSessionHasNoErrors();
+            ->assertRedirect(route('admin.organizations.index'));
 
         $secretary = User::query()->where('email', 'secretary@example.com')->firstOrFail();
-        $this->assertTrue(Hash::check('Password123', $secretary->password));
+        $this->assertSame('pending_invitation', $secretary->account_status);
         $this->assertNull($secretary->email_verified_at);
+        $this->assertDatabaseHas('invitation_tokens', ['user_id' => $secretary->id]);
     }
 
     public function test_admin_assignment_forms_render(): void

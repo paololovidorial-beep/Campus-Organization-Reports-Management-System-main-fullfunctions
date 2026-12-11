@@ -1,123 +1,67 @@
 <x-app-layout>
 <div class="mb-6">
-    <a href="{{ route('admin.users.index') }}" class="text-blue-600 hover:text-blue-800 font-medium text-sm">
-        ← Back to Members
-    </a>
-    <h2 class="text-3xl font-bold text-gray-800 mt-3">Create New User</h2>
-    <p class="text-sm text-gray-500 mt-1">Add a new member to the system</p>
+    <a href="{{ route('admin.users.index') }}" class="text-sm font-medium text-blue-600 hover:text-blue-800">← Back to User Management</a>
+    <h2 class="mt-3 text-3xl font-bold text-gray-800">Create New Account</h2>
+    <p class="mt-1 text-sm text-gray-500">The account will remain pending until the recipient activates it.</p>
 </div>
 
-<div class="max-w-2xl bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-8">
-    <form action="{{ route('admin.users.store') }}" method="POST" class="space-y-6" data-unsaved-changes data-swal-loading data-swal-loading-title="Creating user" data-swal-loading-message="The account is being created.">
+<div class="max-w-2xl rounded-xl border border-gray-200 bg-white p-4 sm:p-8">
+    <form action="{{ route('admin.users.store') }}" method="POST" class="space-y-6" x-data="{ role: '{{ old('role', 'organization_secretary') }}' }" data-swal-loading data-swal-loading-title="Creating account" data-swal-loading-message="The invitation is being prepared.">
         @csrf
-
-        <!-- Name -->
         <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Full Name <span class="text-red-500">*</span></label>
-            <input type="text" name="name" value="{{ old('name') }}" required 
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 @error('name') border-red-500 @enderror"
-                   placeholder="John Doe">
-            @error('name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+            <label for="name" class="mb-2 block text-sm font-semibold text-gray-700">Full Name *</label>
+            <input id="name" type="text" name="name" value="{{ old('name') }}" required class="w-full rounded-lg border-gray-300 px-4 py-2.5">
+            @error('name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
-
-        <!-- Email -->
         <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Email <span class="text-red-500">*</span></label>
-            <input type="email" name="email" value="{{ old('email') }}" required
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 @error('email') border-red-500 @enderror"
-                   placeholder="user@example.com">
-            @error('email') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+            <label for="email" class="mb-2 block text-sm font-semibold text-gray-700">Institutional Email *</label>
+            <input id="email" type="email" name="email" value="{{ old('email') }}" required class="w-full rounded-lg border-gray-300 px-4 py-2.5">
+            @error('email')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
-
         <div>
-            <label for="role" class="block text-sm font-semibold text-gray-700 mb-2">System Role <span class="text-red-500">*</span></label>
-            <select id="role" name="role" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+            <label for="contact_number" class="mb-2 block text-sm font-semibold text-gray-700">Contact Number</label>
+            <input id="contact_number" type="text" name="contact_number" value="{{ old('contact_number') }}" class="w-full rounded-lg border-gray-300 px-4 py-2.5">
+        </div>
+        <div>
+            <label for="role" class="mb-2 block text-sm font-semibold text-gray-700">Role *</label>
+            <select id="role" name="role" x-model="role" required class="w-full rounded-lg border-gray-300 px-4 py-2.5">
                 @foreach($roleOptions as $value => $label)
-                    <option value="{{ $value }}" @selected(old('role', \App\Models\User::ROLE_SECRETARY) === $value)>{{ $label }}</option>
+                    <option value="{{ $value }}" @selected(old('role', 'organization_secretary') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
-            @error('role') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+            @error('role')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
 
-        <!-- Password -->
+        <div x-show="role === 'dean'" x-cloak>
+            <label for="college_id" class="mb-2 block text-sm font-semibold text-gray-700">College *</label>
+            <select id="college_id" name="college_id" class="w-full rounded-lg border-gray-300 px-4 py-2.5">
+                <option value="">Select a college</option>
+                @foreach($colleges as $college)<option value="{{ $college->id }}" @selected(old('college_id') == $college->id)>{{ $college->name }}</option>@endforeach
+            </select>
+            @error('college_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+
+        <div x-show="role === 'organization_adviser' || role === 'organization_secretary'" x-cloak>
+            <label for="organization_id" class="mb-2 block text-sm font-semibold text-gray-700">Student Organization *</label>
+            <select id="organization_id" name="organization_id" class="w-full rounded-lg border-gray-300 px-4 py-2.5">
+                <option value="">Select an organization</option>
+                @foreach($organizations as $organization)<option value="{{ $organization->id }}" @selected(old('organization_id') == $organization->id)>{{ $organization->name }}</option>@endforeach
+            </select>
+            @error('organization_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+
         <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Password <span class="text-red-500">*</span></label>
-            <input type="password" name="password" required
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 @error('password') border-red-500 @enderror"
-                   placeholder="Minimum 8 characters">
-            @error('password') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+            <label for="school_year" class="mb-2 block text-sm font-semibold text-gray-700">Academic Year *</label>
+            <select id="school_year" name="school_year" required class="w-full rounded-lg border-gray-300 px-4 py-2.5">
+                <option value="">Select an academic year</option>
+                @foreach($academicYears as $year)<option value="{{ $year->name }}" @selected(old('school_year') === $year->name)>{{ $year->name }}</option>@endforeach
+            </select>
+            @error('school_year')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
 
-        <!-- Confirm Password -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Confirm Password <span class="text-red-500">*</span></label>
-            <input type="password" name="password_confirmation" required
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="Confirm password">
-        </div>
-
-        <!-- Position -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Position/Role in Organization</label>
-            <input type="text" name="position" value="{{ old('position') }}"
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="e.g., President, Vice President">
-            @error('position') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <!-- Organization Name -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Organization Name</label>
-            <input type="text" name="org_name" value="{{ old('org_name') }}"
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="e.g., City College Student Council">
-            @error('org_name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <!-- Organization Type -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Organization Type</label>
-            <input type="text" name="org_type" value="{{ old('org_type') }}"
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="e.g., Student Council, Academic Org">
-            @error('org_type') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <!-- College -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">College/Department</label>
-            <input type="text" name="college" value="{{ old('college') }}"
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="e.g., College of Engineering">
-            @error('college') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <!-- Term -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Term</label>
-            <input type="text" name="term" value="{{ old('term') }}"
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="e.g., 1st Term">
-            @error('term') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <!-- School Year -->
-        <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">School Year</label>
-            <input type="text" name="school_year" value="{{ old('school_year') }}"
-                   class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                   placeholder="e.g., 2025-2026">
-            @error('school_year') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <!-- Form Actions -->
-        <div class="flex flex-col gap-3 pt-6 border-t sm:flex-row sm:gap-4">
-            <button type="submit" class="min-h-11 w-full px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg transition sm:w-auto">
-                <i class="fas fa-plus-circle me-2"></i>Create User
-            </button>
-            <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-11 w-full items-center justify-center px-6 py-2.5 bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold rounded-lg transition sm:w-auto">
-                Cancel
-            </a>
+        <div class="flex flex-col gap-3 border-t pt-6 sm:flex-row">
+            <button type="submit" class="min-h-11 rounded-lg bg-orange-600 px-6 py-2.5 font-bold text-white hover:bg-orange-700">Create &amp; Send Invitation</button>
+            <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-200 px-6 py-2.5 font-bold text-gray-800">Cancel</a>
         </div>
     </form>
 </div>

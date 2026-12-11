@@ -11,6 +11,8 @@ use App\Rules\PasswordRules;
 use App\Services\OrganizationClassifierService;
 use App\Services\ImageThemeColorService;
 use App\Services\OrganizationAssignmentService;
+use App\Services\AccountInvitationService;
+use App\Rules\ActiveAcademicYear;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 
 class OrganizationController extends Controller
 {
@@ -148,7 +151,8 @@ class OrganizationController extends Controller
     public function store(
         Request $request,
         ImageThemeColorService $themeColorService,
-        OrganizationAssignmentService $assignmentService
+        OrganizationAssignmentService $assignmentService,
+        AccountInvitationService $invitationService
     )
     {
         // Build validation rules dynamically to avoid querying non-existing DB columns (e.g. username)
@@ -168,7 +172,6 @@ class OrganizationController extends Controller
             'secretary_email'         => 'required|email|max:255|unique:users,email',
             'secretary_username'      => 'nullable|string|max:100',
             'secretary_student_number'=> 'nullable|string|max:100',
-            'secretary_password'      => ['required', 'string', PasswordRules::strong(), 'confirmed'],
         ];
 
         // Only enforce unique username if the users table actually has the column
@@ -204,13 +207,16 @@ class OrganizationController extends Controller
             $organizationData['theme_color'] = $themeColorService->fromUploadedFile($request->file('logo'));
         }
 
-        $organization = DB::transaction(function () use ($validated, $organizationData, $college, $assignmentService): Organization {
+        $secretary = null;
+        $organization = DB::transaction(function () use (&$secretary, $validated, $organizationData, $college, $assignmentService): Organization {
             $organization = Organization::create($organizationData);
-            $userData = [
+            $secretary = new User();
+            $secretary->forceFill([
                 'name' => $validated['secretary_name'],
-                'email' => $validated['secretary_email'],
-                'password' => Hash::make($validated['secretary_password']),
+                'email' => strtolower(trim($validated['secretary_email'])),
+                'password' => Hash::make(Str::random(64)),
                 'role' => User::ROLE_SECRETARY,
+                'account_status' => 'pending_invitation',
                 'organization_id' => $organization->id,
                 'org_name' => $organization->name,
                 'org_type' => $organization->type,
@@ -218,39 +224,28 @@ class OrganizationController extends Controller
                 'term' => $organization->term,
                 'school_year' => $organization->school_year,
                 'position' => 'Secretary',
-            ];
+                'username' => $validated['secretary_username'] ?? null,
+                'student_number' => $validated['secretary_student_number'] ?? null,
+                'officer_status' => 'active',
+            ]);
+            $secretary->save();
 
-            if (! empty($validated['secretary_username'])) {
-                $userData['username'] = $validated['secretary_username'];
-            }
-
-            if (! empty($validated['secretary_student_number'])) {
-                $userData['student_number'] = $validated['secretary_student_number'];
-            }
-
-            $secretary = User::create($userData);
             $adviser = User::findOrFail($validated['adviser_user_id']);
             $assignmentService->assignOrganizationCollege($organization, $college, $organization->school_year, auth()->user());
-            $assignmentService->assignOrganizationRole(
-                $organization,
-                $adviser,
-                OrganizationAssignment::ROLE_ADVISER,
-                $organization->school_year,
-                auth()->user()
-            );
-            $assignmentService->assignOrganizationRole(
-                $organization,
-                $secretary,
-                OrganizationAssignment::ROLE_SECRETARY,
-                $organization->school_year,
-                auth()->user()
-            );
+            $assignmentService->assignOrganizationRole($organization, $adviser, OrganizationAssignment::ROLE_ADVISER, $organization->school_year, auth()->user());
+            $assignmentService->assignOrganizationRole($organization, $secretary, OrganizationAssignment::ROLE_SECRETARY, $organization->school_year, auth()->user());
 
             return $organization;
         });
 
+        try {
+            $invitationService->issue($secretary, auth()->user(), 'Organization: '.$organization->name);
+        } catch (\RuntimeException $exception) {
+            return redirect()->route('admin.organizations.index')->with('error', $exception->getMessage());
+        }
+
         return redirect()->route('admin.organizations.index')
-            ->with('success', 'Organization account created successfully.');
+            ->with('success', 'Organization and pending Secretary account created; invitation sent.');
     }
 
     public function show(Organization $organization)
@@ -436,15 +431,7 @@ class OrganizationController extends Controller
         return [
             'required',
             'regex:/^\d{4}-\d{4}$/',
-            function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{4})$/', $value, $years)) {
-                    return;
-                }
-
-                if ((int) $years[2] !== (int) $years[1] + 1) {
-                    $fail('The school year must end one year after it begins.');
-                }
-            },
+            new ActiveAcademicYear(),
         ];
     }
 

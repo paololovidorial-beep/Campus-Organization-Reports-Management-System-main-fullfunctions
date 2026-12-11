@@ -238,6 +238,7 @@ class TermEndedAccountTest extends TestCase
 
     public function test_replacing_a_secretary_archives_the_old_account_without_deleting_its_gpoa(): void
     {
+        \App\Models\AcademicYear::create(['name' => '2026-2027', 'is_active' => true]);
         $organization = $this->organization();
         $oldSecretary = User::factory()->create([
             'name' => 'Outgoing Secretary',
@@ -281,6 +282,7 @@ class TermEndedAccountTest extends TestCase
 
     public function test_updating_an_organization_period_does_not_overwrite_a_users_historical_period(): void
     {
+        \App\Models\AcademicYear::create(['name' => '2027-2028', 'is_active' => true]);
         $organization = $this->organization();
         $college = College::create(['name' => 'CICS']);
         $organization->update(['college_id' => $college->id]);

@@ -96,6 +96,16 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (! $user->isAdmin() && in_array($user->account_status, ['pending_invitation', 'inactive', 'suspended'], true)) {
+            $message = match ($user->account_status) {
+                'pending_invitation' => 'This account is awaiting invitation activation. Contact the OSDW office.',
+                'suspended' => 'This account is suspended. Please contact the OSDW office.',
+                default => 'This account is inactive. Please contact the OSDW office.',
+            };
+
+            throw ValidationException::withMessages(['email' => $message]);
+        }
+
         if (! $user->isAdmin() && $user->officer_status !== 'active') {
             throw ValidationException::withMessages([
                 'email' => 'This account is inactive. Please contact the OSDW office.',

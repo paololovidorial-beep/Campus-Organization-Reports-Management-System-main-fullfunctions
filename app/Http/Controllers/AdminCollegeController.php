@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Rules\ActiveAcademicYear;
 
 class AdminCollegeController extends Controller
 {
@@ -116,16 +117,7 @@ class AdminCollegeController extends Controller
                 'integer',
                 Rule::exists('users', 'id')->where('role', User::ROLE_DEAN),
             ],
-            'school_year' => [
-                'required',
-                'regex:/^(\d{4})-(\d{4})$/',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if (is_string($value) && preg_match('/^(\d{4})-(\d{4})$/', $value, $years)
-                        && (int) $years[2] !== (int) $years[1] + 1) {
-                        $fail('The school year must end one year after it begins.');
-                    }
-                },
-            ],
+            'school_year' => ['required', 'regex:/^(\d{4})-(\d{4})$/', new ActiveAcademicYear()],
         ]);
 
         if (! $request->boolean('is_active', true) && College::query()->whereKey($college?->id)->whereHas('organizations')->exists()) {

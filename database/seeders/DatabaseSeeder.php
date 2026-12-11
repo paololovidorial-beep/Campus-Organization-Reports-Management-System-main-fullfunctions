@@ -20,5 +20,8 @@ class DatabaseSeeder extends Seeder
 
         // Load organization classification reference data for auto-detection
         $this->call(OrganizationClassificationSeeder::class);
+
+        // Insert official colleges and organizations without replacing existing records.
+        $this->call(OfficialDirectorySeeder::class);
     }
 }

@@ -5,7 +5,7 @@
         <h2 class="text-2xl font-bold text-gray-800">Edit Member Profile</h2>
     </div>
 
-    <form action="{{ route('admin.users.update', $user) }}" method="POST" data-unsaved-changes data-swal-loading data-swal-loading-title="Updating user" data-swal-loading-message="The account information is being saved."
+    <form action="{{ route('admin.users.update', $user) }}" method="POST" x-data="{ role: '{{ old('role', $user->role) }}' }" data-unsaved-changes data-swal-loading data-swal-loading-title="Updating user" data-swal-loading-message="The account information is being saved."
           class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-5">
         @csrf @method('PATCH')
 
@@ -37,9 +37,11 @@
             </div>
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Role</label>
-                <select name="role" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
+                <select name="role" x-model="role" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
                     @foreach($roleOptions as $value => $label)
+                        @if($value !== 'admin') <!-- Exclude admin role -->
                         <option value="{{ $value }}" @selected(old('role', $user->role) === $value)>{{ $label }}</option>
+                        @endif
                     @endforeach
                 </select>
                 @error('role')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
@@ -50,34 +52,23 @@
                        placeholder="e.g. President, Secretary, Member"
                        class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300"/>
             </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Organization Name</label>
-                <input type="text" name="org_name" value="{{ old('org_name', $user->org_name) }}"
-                       placeholder="e.g. City College Student Council"
-                       class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300"/>
-            </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Org Type</label>
-                <select name="org_type" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
-                    <option value="">Select</option>
-                    @foreach(['Student Council','Academic Org','Cultural Org','Sports Org','Religious Org','Publication','Other'] as $t)
-                    <option value="{{ $t }}" {{ old('org_type',$user->org_type)==$t?'selected':'' }}>{{ $t }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
+            <div x-show="role === 'dean'" x-cloak>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">College</label>
-                <select name="college" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
-                    <option value="">Select</option>
-                    @foreach(['CTED','CCJE','CHM','CFAS','CBEA','CIT','CICS','University-Wide'] as $c)
-                    <option value="{{ $c }}" {{ old('college',$user->college)==$c?'selected':'' }}>{{ $c }}</option>
+                <select name="college_id" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
+                    <option value="">Select College</option>
+                    @foreach($colleges as $college)
+                        <option value="{{ $college->id }}" @selected(old('college_id') == $college->id)>{{ $college->name }}</option>
                     @endforeach
                 </select>
             </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">SC President</label>
-                <input type="text" name="sc_president" value="{{ old('sc_president', $user->sc_president) }}"
-                       class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300"/>
+            <div x-show="role === 'organization_adviser' || role === 'organization_secretary'" x-cloak>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Student Organization</label>
+                <select name="organization_id" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
+                    <option value="">Select Organization</option>
+                    @foreach($organizations as $organization)
+                        <option value="{{ $organization->id }}" @selected(old('organization_id', $user->organization_id) == $organization->id)>{{ $organization->name }}</option>
+                    @endforeach
+                </select>
             </div>
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Term</label>
@@ -88,10 +79,13 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">School Year</label>
-                <input type="text" name="school_year" value="{{ old('school_year', $user->school_year) }}"
-                       placeholder="e.g. 2025-2026"
-                       class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300"/>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Academic Year</label>
+                <select name="school_year" required class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-300">
+                    <option value="">Select Academic Year</option>
+                    @foreach($academicYears as $year)
+                        <option value="{{ $year->name }}" @selected(old('school_year', $user->school_year) === $year->name)>{{ $year->name }}</option>
+                    @endforeach
+                </select>
             </div>
         </div>
 

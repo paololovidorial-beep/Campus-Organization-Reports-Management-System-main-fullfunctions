@@ -307,6 +307,9 @@
                             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 20.25h16.5M5.25 20.25V8.25L12 3.75l6.75 4.5v12M8.25 10.5h.008v.008H8.25zm3.746 0h.008v.008h-.008zm3.746 0h.008v.008h-.008z"/></svg>
                             <span>Colleges</span>
                         </a>
+                        <a href="{{ route('admin.users.index') }}" class="mt-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin.users.*') ? 'sidebar-link-active' : 'text-white' }}"><span>Users</span></a>
+                        <a href="{{ route('admin.academic-years.index') }}" class="mt-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin.academic-years.*') ? 'sidebar-link-active' : 'text-white' }}"><span>Academic Years</span></a>
+                        <a href="{{ route('admin.assignments.index') }}" class="mt-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin.assignments.*') ? 'sidebar-link-active' : 'text-white' }}"><span>Assignments</span></a>
                     </li>
 
                     <li>

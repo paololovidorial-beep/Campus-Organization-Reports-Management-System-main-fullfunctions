@@ -46,14 +46,16 @@ class User extends Authenticatable implements MustVerifyEmail
     // logic (for example OfficerController archive/restore/onboarding or admin-only
     // flows). They should never be mass-assigned from general user-submitted forms.
     protected $fillable = [
-        'name', 'email', 'password', 'role',
-        'profile_photo_path',
-        'theme_color',
+        'name', 'email', 'contact_number', 'password',
+        'profile_photo_path', 'theme_color',
         'term', 'school_year', 'sc_president',
         'position', 'org_name', 'org_type', 'college',
-        'username', 'student_number',
-        'organization_id',
+        'username', 'student_number', 'organization_id',
         'officer_status', 'archived_at', 'archived_reason',
+    ];
+
+    protected $guarded = [
+        'role', 'account_status',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -63,8 +65,9 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password'          => 'hashed',
-        'archived_at'       => 'datetime',
         'terms_accepted_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'archived_at'       => 'datetime',
     ];
 
     public function getAvatarUrlAttribute(): ?string
@@ -237,6 +240,16 @@ class User extends Authenticatable implements MustVerifyEmail
             if ($user->isAdmin() && $user->email_verified_at === null) {
                 $user->email_verified_at = now();
             }
+
+            if ($user->officer_status === 'archived' || $user->archived_at !== null) {
+                $user->account_status = 'inactive';
+            } elseif ($user->account_status === null) {
+                $user->account_status = 'active';
+            }
+
+            if ($user->officer_status === null && $user->account_status === 'active') {
+                $user->officer_status = 'active';
+            }
         });
     }
 
@@ -320,5 +333,35 @@ class User extends Authenticatable implements MustVerifyEmail
     public function scopeArchived($query)
     {
         return $query->where('officer_status', 'archived');
+    }
+
+    public function invitations()
+    {
+        return $this->hasMany(InvitationToken::class);
+    }
+
+    public function currentInvitation()
+    {
+        return $this->hasOne(InvitationToken::class)->latestOfMany();
+    }
+
+    public function accountStatusLabel(): string
+    {
+        return match ($this->account_status) {
+            'pending_invitation' => 'Pending Invitation',
+            'inactive' => 'Inactive',
+            'suspended' => 'Suspended',
+            default => 'Active',
+        };
+    }
+
+    public function isAccountActive(): bool
+    {
+        $status = $this->account_status;
+        $isKnownInactive = in_array($status, ['pending_invitation', 'inactive', 'suspended'], true);
+
+        return ! $isKnownInactive
+            && $this->archived_at === null
+            && $this->officer_status !== 'archived';
     }
 }
